@@ -134,7 +134,11 @@
         min-height: 40px; display: inline-flex; align-items: center; justify-content: center;
         white-space: nowrap; padding-inline: 0.65rem;
       }
-      #statusToast { position: relative !important; top: auto !important; padding-top: 0.5rem; }
+      #statusToast {
+        position: fixed !important; inset: auto 0 calc(64px + env(safe-area-inset-bottom)) !important;
+        z-index: 70; padding-top: 0; pointer-events: none;
+      }
+      #statusToastInner { pointer-events: auto; }
       main { padding: 1rem 0.75rem 6.75rem !important; }
       main > * + * { margin-top: 1rem !important; }
       main > div.grid { gap: 1rem; }
@@ -919,6 +923,24 @@
     <a href="#sectionFloorplan"><span class="nav-icon" aria-hidden="true">⌂</span><span>平面圖</span></a>
     <a href="#sectionPoster"><span class="nav-icon" aria-hidden="true">▧</span><span>匯出</span></a>
   </nav>
+
+  <div id="posterExportModal" class="hidden fixed inset-0 z-[100] bg-black/75 p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="posterExportTitle">
+    <div class="mx-auto flex h-full max-h-[94svh] max-w-xl flex-col overflow-hidden rounded-2xl border border-xuan-border bg-xuan-card shadow-2xl">
+      <div class="flex items-center justify-between gap-3 border-b border-xuan-border px-4 py-3">
+        <h2 id="posterExportTitle" class="font-serif text-lg font-bold text-xuan-ink">PNG 圖片已準備好</h2>
+        <button type="button" id="posterExportCloseBtn" class="min-h-11 rounded-xl border border-xuan-border bg-white px-3 text-sm font-semibold text-xuan-ink">完成</button>
+      </div>
+      <p class="px-4 pt-3 text-sm leading-6 text-xuan-muted">若分享選單沒有開啟，請長按下方圖片，再選「儲存到照片」或「儲存到檔案」。</p>
+      <p id="posterExportStatus" class="px-4 pt-1 text-xs font-semibold text-xuan-jade" aria-live="polite"></p>
+      <div class="min-h-0 flex-1 overflow-auto p-3">
+        <img id="posterExportPreview" alt="已匯出的風水玄空飛星平面圖 PNG" class="mx-auto block max-h-full max-w-full rounded-lg bg-white object-contain shadow-paper" />
+      </div>
+      <div class="grid grid-cols-1 gap-2 border-t border-xuan-border p-3 sm:grid-cols-2">
+        <button type="button" id="posterExportShareBtn" class="min-h-11 rounded-xl bg-xuan-navy px-4 py-2.5 text-sm font-bold text-[#F5E6BE]">開啟分享／儲存選單</button>
+        <button type="button" id="posterExportCloseBtnBottom" class="min-h-11 rounded-xl border border-xuan-border bg-white px-4 py-2.5 text-sm font-semibold text-xuan-ink">完成</button>
+      </div>
+    </div>
+  </div>
 
   <script>
     (() => {
@@ -2804,10 +2826,36 @@
         }
       }
 
+      let posterExportFile = null;
+
+      function closePosterExportModal() {
+        document.getElementById('posterExportModal').classList.add('hidden');
+      }
+
+      function setPosterExportStatus(message) {
+        document.getElementById('posterExportStatus').textContent = message;
+      }
+
+      async function sharePosterExportFile() {
+        if (!posterExportFile) return;
+        try {
+          if (!navigator.share || !navigator.canShare || !navigator.canShare({ files: [posterExportFile] })) {
+            setPosterExportStatus('此瀏覽器無法開啟檔案分享。請直接長按上方圖片儲存。');
+            return;
+          }
+          await navigator.share({ files: [posterExportFile] });
+          setPosterExportStatus('分享選單已開啟；可選「儲存到檔案」或其他儲存方式。');
+        } catch (err) {
+          if (err && err.name === 'AbortError') {
+            setPosterExportStatus('分享選單已關閉。圖片仍在這裡，可長按圖片儲存。');
+            return;
+          }
+          setPosterExportStatus(`分享選單未能開啟${err && err.name ? `（${err.name}）` : ''}。請長按上方圖片儲存。`);
+        }
+      }
+
       async function downloadPosterPng() {
         try {
-          // Keep the export directly inside the user's click gesture. Waiting for
-          // document.fonts.ready first can make iOS Safari ignore the download.
           renderPosterCanvas();
           const canvas = document.getElementById('posterCanvas');
           const { sittingMt, facingMt, year } = poster.lastCtx;
@@ -2819,17 +2867,18 @@
 
           const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
             (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-          if (isIOS && navigator.share && navigator.canShare) {
+          if (isIOS) {
             const base64 = pngDataUrl.split(',')[1];
             const binary = atob(base64);
             const bytes = new Uint8Array(binary.length);
             for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
             const file = new File([bytes], filename, { type: 'image/png' });
-            if (navigator.canShare({ files: [file] })) {
-              await navigator.share({ files: [file] });
-              showToast('PNG 已交給 iPhone 分享／儲存選單，可選「儲存到檔案」。');
-              return;
-            }
+            posterExportFile = file;
+            document.getElementById('posterExportPreview').src = pngDataUrl;
+            document.getElementById('posterExportModal').classList.remove('hidden');
+            setPosterExportStatus('圖片已產生。正在嘗試開啟分享選單；若沒有出現，請長按預覽圖。');
+            await sharePosterExportFile();
+            return;
           }
 
           const link = document.createElement('a');
@@ -3002,6 +3051,15 @@
 
         el('posterDownloadBtn').addEventListener('click', downloadPosterPng);
         el('posterCopyTextBtn').addEventListener('click', copyPosterSummaryText);
+        el('posterExportShareBtn').addEventListener('click', sharePosterExportFile);
+        el('posterExportCloseBtn').addEventListener('click', closePosterExportModal);
+        el('posterExportCloseBtnBottom').addEventListener('click', closePosterExportModal);
+        el('posterExportModal').addEventListener('click', (e) => {
+          if (e.target.id === 'posterExportModal') closePosterExportModal();
+        });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') closePosterExportModal();
+        });
 
         // 預覽 Canvas 直接拖曳（支援切換底圖／九宮格）與滾輪縮放底圖
         const canvas = el('posterCanvas');
