@@ -1,0 +1,3159 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>八宅與玄空飛星 — 定座向、門口角度、宅卦分析與飛星平面圖生成器</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入傳統與現代繁體中文字體（含 Noto Serif TC 與 Noto Sans TC） -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@500;600;700;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['"Noto Serif TC"', 'serif'],
+            sans: ['"Inter"', '"Noto Sans TC"', '"Noto Serif TC"', 'sans-serif'],
+          },
+          colors: {
+            xuan: {
+              bg: '#F6F2E9',
+              card: '#FCFBF7',
+              soft: '#EFE9DC',
+              ink: '#1E1B18',
+              muted: '#5C554C',
+              vermilion: '#B92B27',
+              vermilionLight: '#FDECEC',
+              jade: '#1F6E5A',
+              jadeLight: '#E7F5F0',
+              gold: '#9A6B1F',
+              goldLight: '#FDF5E6',
+              border: '#DDD3C0',
+              navy: '#1A2639',
+              champagne: '#C5A25D',
+            }
+          },
+          boxShadow: {
+            paper: '0 8px 24px -6px rgba(30, 27, 24, 0.08), 0 2px 6px -1px rgba(30, 27, 24, 0.04)',
+            compass: 'inset 0 2px 10px rgba(30, 27, 24, 0.08), 0 10px 25px -8px rgba(30, 27, 24, 0.14)',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* 自訂宣紙紋理與微調樣式 */
+    body {
+      background-color: #F6F2E9;
+      background-image:
+        radial-gradient(rgba(154, 107, 31, 0.05) 1px, transparent 0),
+        radial-gradient(rgba(30, 27, 24, 0.03) 1px, transparent 0);
+      background-size: 32px 32px;
+      background-position: 0 0, 16px 16px;
+      color: #1E1B18;
+      overflow-x: hidden;
+    }
+
+    /* 印章式徽章 */
+    .seal-badge {
+      border: 1.5px solid currentColor;
+      border-radius: 6px;
+      letter-spacing: 0.08em;
+    }
+
+    /* 自訂滑桿樣式 */
+    input[type="range"].fs-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 8px;
+      border-radius: 999px;
+      background: #E4DAC6;
+      outline: none;
+    }
+    input[type="range"].fs-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #B92B27;
+      border: 3px solid #FCFBF7;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].fs-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    input[type="range"].fs-slider.door-slider::-webkit-slider-thumb {
+      background: #1F6E5A;
+    }
+    input[type="range"].fs-slider.navy-slider::-webkit-slider-thumb {
+      background: #1A2639;
+    }
+
+    /* 羅盤 SVG 旋轉平滑過渡 */
+    .compass-layer {
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-origin: 200px 200px;
+    }
+
+    /* 海報預覽畫布容器 */
+    #posterCanvas {
+      width: 100%;
+      height: auto;
+      display: block;
+      touch-action: none;
+      cursor: grab;
+    }
+    #posterCanvas:active {
+      cursor: grabbing;
+    }
+  </style>
+</head>
+<body class="min-h-screen font-sans antialiased text-xuan-ink">
+  <!-- 頂部導覽與標題區 -->
+  <header class="border-b border-xuan-border bg-xuan-card/90 backdrop-blur-sm sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-xuan-vermilion text-white flex items-center justify-center font-serif font-bold text-lg shadow-sm shrink-0">
+          卦
+        </div>
+        <div>
+          <h1 class="font-serif font-bold text-lg sm:text-xl tracking-wide text-xuan-ink">
+            八宅與玄空飛星定座向分析器
+          </h1>
+          <p class="text-xs text-xuan-muted">
+            0° = 子（正北）· 座向推算 · 門口角度 · 宅卦吉凶 · 九宮飛星盤 · 新中式飛星平面圖匯出
+          </p>
+        </div>
+      </div>
+
+      <!-- 宅卦快速總覽膠囊 + 跳轉海報生成器 -->
+      <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+        <div id="headerHouseSummary" class="flex items-center gap-2 bg-xuan-soft border border-xuan-border rounded-xl px-3 py-1.5 text-xs sm:text-sm">
+          <span class="text-xuan-muted">現時宅卦：</span>
+          <span id="headerGuaBadge" class="font-serif font-bold text-xuan-vermilion">坎宅（坐子向午）</span>
+          <span class="text-xuan-border">|</span>
+          <span id="headerGroupBadge" class="font-medium text-xuan-jade">東四宅</span>
+        </div>
+        <a href="#sectionPoster" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-xuan-navy text-[#E8D5A3] border border-xuan-champagne/60 hover:bg-xuan-navy/90 transition">
+          飛星平面圖匯出 ↓
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- 提示訊息列（取代 alert） -->
+  <div id="statusToast" class="hidden max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 sticky top-[72px] z-20">
+    <div id="statusToastInner" class="rounded-xl px-4 py-2.5 text-xs sm:text-sm border flex items-center justify-between gap-3 bg-xuan-goldLight border-xuan-gold/40 text-xuan-ink shadow-paper">
+      <span id="statusToastText"></span>
+      <button type="button" id="closeToastBtn" class="text-xs px-2 py-0.5 rounded-lg bg-white/70 hover:bg-white border border-xuan-border cursor-pointer">
+        關閉
+      </button>
+    </div>
+  </div>
+
+  <!-- 主內容區 -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <!-- 頂部：咩宅核心判讀橫幅 -->
+    <section id="houseIdentityBanner" class="bg-xuan-card border border-xuan-border rounded-2xl p-5 sm:p-6 shadow-paper">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+        <!-- 左側：係咩宅 -->
+        <div class="lg:col-span-5 space-y-2 border-b lg:border-b-0 lg:border-r border-xuan-border pb-4 lg:pb-0 lg:pr-6">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="seal-badge px-2 py-0.5 text-xs font-serif font-bold text-xuan-vermilion bg-xuan-vermilionLight">
+              宅卦鑑定
+            </span>
+            <span id="bannerEastWestTag" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-xuan-jadeLight text-xuan-jade border border-xuan-jade/25">
+              東四宅
+            </span>
+            <span id="bannerMountainTag" class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-xuan-soft text-xuan-muted border border-xuan-border">
+              二十四山：子山午向
+            </span>
+          </div>
+          <div class="flex items-baseline gap-3 pt-1">
+            <h2 id="bannerHouseTitle" class="font-serif font-black text-3xl sm:text-4xl text-xuan-ink">
+              坎宅
+            </h2>
+            <span id="bannerSittingFacing" class="font-serif text-base sm:text-lg text-xuan-muted">
+              坐子（0°）向午（180°）
+            </span>
+          </div>
+          <p id="bannerHouseDesc" class="text-xs sm:text-sm text-xuan-muted leading-relaxed">
+            坎卦屬水，坐子（0°正北）向午（180°正南）。屬東四宅，氣場偏沉靜內斂，利智謀與流動財氣，宜留意寒濕與水火平衡。
+          </p>
+        </div>
+
+        <!-- 中間：門口位置角度與八宅吉凶 -->
+        <div class="lg:col-span-4 space-y-2 border-b lg:border-b-0 lg:border-r border-xuan-border pb-4 lg:pb-0 lg:pr-6">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold tracking-wider text-xuan-muted uppercase">
+              門口位置八宅吉凶
+            </span>
+            <span id="bannerDoorDegree" class="text-xs font-mono font-semibold text-xuan-jade bg-xuan-jadeLight px-2 py-0.5 rounded-md">
+              門角 180.0° · 南（離宮）
+            </span>
+          </div>
+          <div class="flex items-center gap-2.5 pt-0.5">
+            <span id="bannerDoorStarName" class="font-serif font-bold text-2xl text-xuan-ink">
+              延年星
+            </span>
+            <span id="bannerDoorAusBadge" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-xuan-jadeLight text-xuan-jade border border-xuan-jade/30">
+              大吉 · 納氣吉位
+            </span>
+          </div>
+          <p id="bannerDoorAdvice" class="text-xs text-xuan-muted leading-relaxed">
+            大門位於宅之延年方，利姻緣和合、人緣與穩健事業，屬八宅上佳納氣方位。
+          </p>
+        </div>
+
+        <!-- 右側：玄空飛星門位提示 -->
+        <div class="lg:col-span-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold tracking-wider text-xuan-muted uppercase">
+              玄空門位飛星
+            </span>
+            <span id="bannerPeriodLabel" class="text-xs font-serif font-bold text-xuan-gold bg-xuan-goldLight px-2 py-0.5 rounded-md">
+              九運（2024–2043）
+            </span>
+          </div>
+          <div id="bannerFlyingStarSummary" class="font-serif font-bold text-lg text-xuan-ink">
+            坎宮 · 運 1 / 山 9 / 向 6
+          </div>
+          <p id="bannerFlyingStarNote" class="text-xs text-xuan-muted leading-relaxed">
+            當令旺星為「9」（紫白），進氣星為「1」（一白）；留意向星與山星生剋。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 中段：左側「定座向與門口角度」+ 右側「互動羅盤與平面示意圖」 -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- 左欄（5 欄）：定座向 & 門口角度控制 -->
+      <section class="lg:col-span-5 bg-xuan-card border border-xuan-border rounded-2xl p-5 sm:p-6 shadow-paper space-y-6">
+        <div class="flex items-center justify-between border-b border-xuan-border pb-3">
+          <div>
+            <h2 class="font-serif font-bold text-lg text-xuan-ink">一、定座向與門口角度</h2>
+            <p class="text-xs text-xuan-muted">0° = 子（正北）。設定向首（Facing）自動推算坐山（Sitting，+180°），大門即向首</p>
+          </div>
+          <button type="button" id="resetDefaultBtn" class="text-xs px-3 py-1.5 rounded-xl bg-xuan-soft hover:bg-xuan-border/60 text-xuan-ink border border-xuan-border transition cursor-pointer">
+            重設預設
+          </button>
+        </div>
+
+        <!-- 1. 向首 (Facing) 設定 -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <label for="facingSlider" class="font-serif font-bold text-sm text-xuan-ink flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-xuan-vermilion inline-block"></span>
+              向首角度（Facing · 0° = 子）
+            </label>
+            <div class="flex items-center gap-1.5">
+              <input
+                type="number"
+                id="facingInput"
+                min="0"
+                max="359.9"
+                step="0.1"
+                value="180"
+                class="w-20 px-2 py-1 text-right font-mono text-sm font-semibold rounded-lg border border-xuan-border bg-white focus:outline-none focus:ring-2 focus:ring-xuan-vermilion/40"
+              />
+              <span class="text-xs font-mono text-xuan-muted">°</span>
+            </div>
+          </div>
+
+          <input
+            type="range"
+            id="facingSlider"
+            min="0"
+            max="359.9"
+            step="0.1"
+            value="180"
+            class="w-full fs-slider"
+          />
+
+          <!-- 坐山 (Sitting) 自動推算顯示 -->
+          <div class="grid grid-cols-2 gap-2.5 pt-1">
+            <div class="bg-xuan-soft/80 border border-xuan-border rounded-xl p-3">
+              <div class="text-[11px] text-xuan-muted">向首（大門/陽台朝向）</div>
+              <div id="facingReadout" class="font-serif font-bold text-base text-xuan-vermilion mt-0.5">
+                180.0° · 午（南·離卦）</div>
+            </div>
+            <div class="bg-xuan-soft/80 border border-xuan-border rounded-xl p-3">
+              <div class="text-[11px] text-xuan-muted">坐山（背後靠山，+180° 反向）</div>
+              <div id="sittingReadout" class="font-serif font-bold text-base text-xuan-ink mt-0.5">
+                0.0° · 子（北·坎宅）</div>
+            </div>
+          </div>
+
+          <!-- 八卦方位快速預設按鈕 -->
+          <div class="space-y-1.5 pt-1">
+            <div class="text-xs text-xuan-muted">快速點選向首方位（八方 · 0° = 子）：</div>
+            <div class="grid grid-cols-4 gap-1.5" id="facingPresetsGrid">
+              <!-- JS 動態生成 8 個方位按鈕 -->
+            </div>
+          </div>
+
+          <!-- 手機電子羅盤感應按鈕 -->
+          <div class="pt-1 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              id="deviceCompassBtn"
+              class="flex-1 min-w-[180px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-xuan-ink text-white hover:bg-xuan-ink/90 transition flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <span>🧭</span>
+              <span id="deviceCompassBtnText">啟用手機羅盤感應定向</span>
+            </button>
+            <button
+              type="button"
+              id="stopCompassBtn"
+              class="hidden px-3 py-2 rounded-xl text-xs font-semibold bg-xuan-vermilionLight text-xuan-vermilion border border-xuan-vermilion/30 hover:bg-xuan-vermilion hover:text-white transition cursor-pointer"
+            >
+              停止感應
+            </button>
+          </div>
+        </div>
+
+        <hr class="border-xuan-border" />
+
+        <!-- 2. 大門：固定等於向首，無需另設 -->
+        <div class="space-y-3">
+          <div class="font-serif font-bold text-sm text-xuan-ink flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-xuan-jade inline-block"></span>
+            大門 = 向首（坐山自動取對面）
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-xuan-muted bg-xuan-jadeLight/50 border border-xuan-jade/20 rounded-xl p-3">
+            <div>
+              <span>大門所在宮位：</span>
+              <strong id="doorPalaceReadout" class="font-serif text-sm text-xuan-jade">離宮（南）</strong>
+            </div>
+            <div>
+              <span>相對向首夾角：</span>
+              <strong id="doorRelFacingReadout" class="font-mono text-xuan-ink">0.0°</strong>
+            </div>
+          </div>
+          <div class="hidden">
+            <input type="number" id="doorInput" value="0" />
+            <input type="range" id="doorSlider" min="0" max="359.9" step="0.1" value="0" />
+            <div id="doorPresetsGrid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 右欄（7 欄）：互動羅盤與平面屋宅示意圖 -->
+      <section class="lg:col-span-7 bg-xuan-card border border-xuan-border rounded-2xl p-5 sm:p-6 shadow-paper flex flex-col justify-between space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-xuan-border pb-3">
+          <div>
+            <h2 class="font-serif font-bold text-lg text-xuan-ink">二、互動羅盤與屋宅平面角度圖</h2>
+            <p class="text-xs text-xuan-muted">紅線標示「向首」、深灰底標示「坐山」、翠綠標記標示大門（大門即向首；可在平面圖點擊或拖曳調整向首）</p>
+          </div>
+          <!-- 顯示模式切換 -->
+          <div class="inline-flex rounded-xl bg-xuan-soft p-1 border border-xuan-border self-start sm:self-auto">
+            <button type="button" id="gridMode8Btn" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-xuan-ink text-white cursor-pointer">
+              八卦八方
+            </button>
+            <button type="button" id="gridMode24Btn" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-xuan-muted hover:text-xuan-ink cursor-pointer">
+              二十四山
+            </button>
+          </div>
+        </div>
+
+        <!-- 雙視圖：左羅盤 + 右屋宅平面角度示意 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5 items-center">
+          <!-- 互動式風水羅盤 SVG -->
+          <div class="flex flex-col items-center">
+            <div class="w-full max-w-[360px] aspect-square relative rounded-full shadow-compass bg-xuan-soft/60 p-2 border border-xuan-border">
+              <svg id="compassSvg" viewBox="0 0 400 400" class="w-full h-full select-none">
+                <defs>
+                  <radialGradient id="compassBgGrad" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stop-color="#FCFBF7" />
+                    <stop offset="72%" stop-color="#F5EFE2" />
+                    <stop offset="100%" stop-color="#E7DBC4" />
+                  </radialGradient>
+                </defs>
+                <circle cx="200" cy="200" r="192" fill="url(#compassBgGrad)" stroke="#C8B99B" stroke-width="2" />
+                <!-- 動態生成的刻度、八卦/二十四山、坐向軸與門口角度線 -->
+                <g id="compassDynamicLayer"></g>
+                <!-- 中心天池 -->
+                <circle cx="200" cy="200" r="24" fill="#1E1B18" stroke="#D4AF37" stroke-width="2" />
+                <text x="200" y="204" text-anchor="middle" fill="#FCFBF7" font-size="11" font-family="'Noto Serif TC', serif" font-weight="bold">天池</text>
+              </svg>
+            </div>
+            <div class="mt-2.5 flex flex-wrap items-center justify-center gap-3 text-[11px] text-xuan-muted">
+              <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-xuan-vermilion inline-block"></span>向首線</span>
+              <span class="flex items-center gap-1"><span class="w-3 h-1.5 bg-xuan-ink/70 rounded-sm inline-block"></span>坐山方</span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-xuan-jade inline-block"></span>門口角度</span>
+            </div>
+          </div>
+
+          <!-- 互動式屋宅平面示意圖（支援點擊/拖曳設定門口角度） -->
+          <div class="flex flex-col items-center w-full">
+            <div class="w-full max-w-[360px] aspect-square relative rounded-2xl bg-xuan-soft/50 border border-xuan-border p-3 flex items-center justify-center">
+              <svg id="floorplanSvg" viewBox="0 0 360 360" class="w-full h-full select-none cursor-crosshair">
+                <!-- 背景網格 -->
+                <defs>
+                  <pattern id="roomGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+                    <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#E4DAC6" stroke-width="0.8" />
+                  </pattern>
+                </defs>
+                <rect x="16" y="16" width="328" height="328" rx="16" fill="url(#roomGrid)" stroke="#C8B99B" stroke-width="1.5" />
+                <!-- 屋宅主體矩形（中心為 180, 180） -->
+                <rect x="74" y="74" width="212" height="212" rx="12" fill="#FCFBF7" stroke="#1E1B18" stroke-width="2.5" />
+                <!-- 屋宅中心點 -->
+                <circle cx="180" cy="180" r="5" fill="#9A6B1F" />
+                <text x="180" y="198" text-anchor="middle" fill="#5C554C" font-size="10" font-family="'Noto Serif TC', serif">宅心</text>
+                <!-- 動態繪製坐山邊、向首箭頭與門口位置 -->
+                <g id="floorplanDynamicLayer"></g>
+              </svg>
+            </div>
+            <p class="mt-2.5 text-[11px] text-xuan-muted text-center">
+              提示：在平面圖中點擊或拖曳，即可快速更新「向首／大門角度」（坐山自動取對面）。
+            </p>
+          </div>
+        </div>
+
+        <!-- 底部圖例說明條 -->
+        <div class="bg-xuan-soft/70 border border-xuan-border rounded-xl p-3.5 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div>
+            <span class="font-serif font-bold text-xuan-ink">坐山向首：</span>
+            <span class="text-xuan-muted">風水以「坐山」定宅卦，如坐南向北為「離宅」。</span>
+          </div>
+          <div>
+            <span class="font-serif font-bold text-xuan-jade">門口納氣：</span>
+            <span class="text-xuan-muted">大門為全屋氣口，門口角度決定落入哪一宮位與吉凶星。</span>
+          </div>
+          <div>
+            <span class="font-serif font-bold text-xuan-gold">元運時效：</span>
+            <span class="text-xuan-muted">八宅看固定卦位吉凶，玄空飛星按元運（現為九運）看氣運旺衰。</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 下段左：八宅八方吉凶分析面板 -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+      <section class="xl:col-span-6 bg-xuan-card border border-xuan-border rounded-2xl p-5 sm:p-6 shadow-paper space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-xuan-border pb-3">
+          <div>
+            <h2 class="font-serif font-bold text-lg text-xuan-ink">三、八宅八方吉凶分析</h2>
+            <p id="eightMansionsSubtitle" class="text-xs text-xuan-muted">
+              以九宮格（南上北下）顯示八方遊年星：四吉星（生氣、天醫、延年、伏位）與四凶星（絕命、五鬼、六煞、禍害）
+            </p>
+          </div>
+          <span id="eightMansionsGroupPill" class="px-3 py-1 rounded-full text-xs font-bold bg-xuan-jadeLight text-xuan-jade border border-xuan-jade/25 self-start sm:self-auto">
+            東四宅格局
+          </span>
+        </div>
+
+        <!-- 八方星曜卡片網格 -->
+        <div id="eightMansionsGrid" class="grid grid-cols-3 gap-2">
+          <!-- JS 動態生成 8 個方位星曜 -->
+        </div>
+      </section>
+
+      <!-- 下段右：玄空飛星九宮盤分析面板 -->
+      <section class="xl:col-span-6 bg-xuan-card border border-xuan-border rounded-2xl p-5 sm:p-6 shadow-paper space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 border-b border-xuan-border pb-3">
+          <div>
+            <h2 class="font-serif font-bold text-lg text-xuan-ink">四、玄空飛星九宮盤（下卦）</h2>
+            <p id="flyingStarSubtitle" class="text-xs text-xuan-muted">
+              依座向與元運排布九宮：左「山星」、右「向星」、下「運星」
+            </p>
+          </div>
+
+          <!-- 元運選擇器 -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <label for="periodSelect" class="text-xs font-semibold text-xuan-muted">元運：</label>
+            <select
+              id="periodSelect"
+              class="px-2.5 py-1.5 rounded-xl text-xs font-serif font-bold bg-white border border-xuan-border text-xuan-ink focus:outline-none focus:ring-2 focus:ring-xuan-gold/50 cursor-pointer"
+            >
+              <option value="1">一運（1864–1883）</option>
+              <option value="2">二運（1884–1903）</option>
+              <option value="3">三運（1904–1923）</option>
+              <option value="4">四運（1924–1943）</option>
+              <option value="5">五運（1944–1963）</option>
+              <option value="6">六運（1964–1983）</option>
+              <option value="7">七運（1984–2003）</option>
+              <option value="8">八運（2004–2023）</option>
+              <option value="9" selected>九運（2024–2043 · 當運）</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 飛星圖例說明與兼向下卦開關 -->
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-xuan-soft/75 border border-xuan-border rounded-xl px-3.5 py-2 text-[11px] text-xuan-muted">
+          <div class="flex flex-wrap items-center gap-3">
+            <span><strong class="text-xuan-gold">下方</strong>：運星</span>
+            <span><strong class="text-xuan-jade">左</strong>：山星（主丁/健康/靠山）</span>
+            <span><strong class="text-xuan-vermilion">右</strong>：向星（主財/事業/納氣）</span>
+          </div>
+          <span id="wangStarBadge"></span>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-xuan-muted">
+          <span>南上北下。按二十四山三元龍排下卦；預設只顯示距山中心 ≤ 4.5°。</span>
+          <label class="inline-flex items-center gap-1.5 font-medium text-xuan-ink cursor-pointer select-none bg-xuan-soft/80 px-2.5 py-1 rounded-lg border border-xuan-border">
+            <input type="checkbox" id="ignoreLimitCheck" class="accent-xuan-vermilion cursor-pointer" />
+            <span>兼向時仍按下卦顯示（忽略 4.5° 限制）</span>
+          </label>
+        </div>
+        <div id="flyingVerdict"></div>
+        <div id="loShuGrid" class="grid grid-cols-3 gap-2"></div>
+        <div id="flyingStarInsights" class="text-xs space-y-2"></div>
+      </section>
+    </div>
+
+    <!-- 五、宅主命卦 -->
+    <section class="bg-xuan-card border border-xuan-border rounded-2xl p-5 sm:p-6 shadow-paper space-y-4">
+      <div class="border-b border-xuan-border pb-3">
+        <h2 class="font-serif font-bold text-lg text-xuan-ink">五、宅主命卦與八方吉位</h2>
+        <p class="text-xs text-xuan-muted">輸入男女宅主出生年份。東四命以紅色標示伏位、生氣；西四命以紅色標示天醫、延年。1月至立春前出生請剔選「立春前」。</p>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <label for="maleYear" class="font-serif font-bold text-sm text-xuan-ink">男主出生年份</label>
+            <input type="number" id="maleYear" min="1900" max="2100" step="1" placeholder="例：1990" class="w-28 px-2 py-1 text-right font-mono text-sm rounded-lg border border-xuan-border bg-white" />
+            <label class="inline-flex items-center gap-1 text-xuan-muted"><input type="checkbox" id="maleEarly" /> 立春前</label>
+          </div>
+          <div id="malePanel"></div>
+        </div>
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <label for="femaleYear" class="font-serif font-bold text-sm text-xuan-ink">女主出生年份</label>
+            <input type="number" id="femaleYear" min="1900" max="2100" step="1" placeholder="例：1992" class="w-28 px-2 py-1 text-right font-mono text-sm rounded-lg border border-xuan-border bg-white" />
+            <label class="inline-flex items-center gap-1 text-xuan-muted"><input type="checkbox" id="femaleEarly" /> 立春前</label>
+          </div>
+          <div id="femalePanel"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 六、流年九宮飛星 -->
+    <section class="bg-xuan-card border border-xuan-border rounded-2xl p-5 sm:p-6 shadow-paper space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-xuan-border pb-3">
+        <div>
+          <h2 class="font-serif font-bold text-lg text-xuan-ink">六、流年九宮飛星（含五黃）</h2>
+          <p class="text-xs text-xuan-muted">南上北下；流年星順飛，前一年冬至入氣、當年立春正式生效。小字為本宅山星／向星。</p>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <label for="annualYear" class="text-xs font-semibold text-xuan-muted">流年：</label>
+          <select id="annualYear" class="px-2.5 py-1.5 rounded-xl text-xs font-serif font-bold bg-white border border-xuan-border cursor-pointer"></select>
+        </div>
+      </div>
+      <div id="annualGrid" class="grid grid-cols-3 gap-2"></div>
+      <div id="annualInsights" class="text-xs space-y-2"></div>
+    </section>
+
+    <!-- 七、平面圖疊加 -->
+    <section class="bg-xuan-card border border-xuan-border rounded-2xl p-5 sm:p-6 shadow-paper space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-xuan-border pb-3">
+        <div>
+          <h2 class="font-serif font-bold text-lg text-xuan-ink">七、平面圖疊加九宮格</h2>
+          <p class="text-xs text-xuan-muted">上傳單位平面圖，可拖曳、縮放、旋轉，並把中心點八方扇形或九宮格疊在圖上。圖片只在你的瀏覽器內處理，不會上傳。九宮格為南上北下，旋轉 0° 時請令平面圖正南向上。</p>
+        </div>
+        <button type="button" id="fpSendToPosterBtn" class="shrink-0 px-4 py-2 rounded-xl text-xs font-bold bg-xuan-navy text-[#E8D5A3] border border-xuan-champagne/60 hover:bg-xuan-navy/90 transition shadow-sm cursor-pointer">
+          套用此平面圖生成玄空飛星海報 ↓
+        </button>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-8">
+          <div id="fpViewport" class="relative overflow-hidden rounded-xl border border-xuan-border bg-white" style="height:70vh;min-height:420px;touch-action:none;cursor:grab;">
+            <img id="fpImg" alt="平面圖" draggable="false" class="absolute hidden select-none pointer-events-none" style="max-width:none;" />
+            <div id="fpGrid" class="absolute grid grid-cols-3 pointer-events-none" style="display:none;"></div>
+            <svg id="fpSector" class="absolute inset-0 pointer-events-none" width="100%" height="100%" style="display:none;"></svg>
+            <div id="fpEmpty" class="absolute inset-0 flex items-center justify-center text-sm text-xuan-muted text-center px-6">請按右側「上傳平面圖」，選擇圖片檔（JPG／PNG／WebP）。</div>
+          </div>
+          <p class="mt-2 text-[11px] text-xuan-muted">操作：單指或滑鼠拖曳移動，滾輪或雙指縮放。</p>
+        </div>
+        <div class="lg:col-span-4 space-y-3 text-xs">
+          <label class="block w-full text-center px-3 py-2 rounded-xl font-semibold bg-xuan-ink text-white cursor-pointer hover:bg-xuan-ink/90 transition">
+            上傳平面圖
+            <input type="file" id="fpFile" accept="image/*" class="hidden" />
+          </label>
+          <div>
+            <label for="fpMode" class="font-semibold text-xuan-ink">疊加顯示內容</label>
+            <select id="fpMode" class="mt-1 w-full px-2.5 py-1.5 rounded-xl bg-white border border-xuan-border">
+              <option value="bazhai">八宅遊年星（宅卦）</option>
+              <option value="annual">流年飛星</option>
+              <option value="xuankong">玄空山星／向星</option>
+            </select>
+          </div>
+          <div>
+            <label for="fpShape" class="font-semibold text-xuan-ink">疊加形式</label>
+            <select id="fpShape" class="mt-1 w-full px-2.5 py-1.5 rounded-xl bg-white border border-xuan-border">
+              <option value="sector" selected>中心點八方扇形</option>
+              <option value="grid">九宮格</option>
+              <option value="both">兩者同時顯示</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" id="fpTargetImg" class="px-1 py-1.5 rounded-lg font-semibold bg-xuan-ink text-white cursor-pointer">拖曳：底圖</button>
+            <button type="button" id="fpTargetCenter" class="px-1 py-1.5 rounded-lg font-semibold bg-white border border-xuan-border text-xuan-muted cursor-pointer">設中心點</button>
+            <button type="button" id="fpTargetGrid" class="px-1 py-1.5 rounded-lg font-semibold bg-white border border-xuan-border text-xuan-muted cursor-pointer">拖曳：九宮格</button>
+          </div>
+          <p class="text-[11px] text-xuan-muted">選「設中心點」後，點擊或拖曳平面圖，把紅點放在單位的中心（太極點）。八個扇形按八方各 45° 由中心點向外分界。</p>
+          <div>
+            <div class="flex justify-between"><label for="fpZoom" class="font-semibold text-xuan-ink">縮放</label><span id="fpZoomLabel" class="font-mono">100%</span></div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="fpZoomOut" class="px-2 py-0.5 rounded-lg border border-xuan-border bg-white font-bold cursor-pointer">−</button>
+              <input type="range" id="fpZoom" min="10" max="800" step="1" value="100" class="flex-1 fs-slider" />
+              <button type="button" id="fpZoomIn" class="px-2 py-0.5 rounded-lg border border-xuan-border bg-white font-bold cursor-pointer">＋</button>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between"><label for="fpRot" class="font-semibold text-xuan-ink">旋轉（0° = 正南向上）</label><span id="fpRotLabel" class="font-mono">0°</span></div>
+            <input type="range" id="fpRot" min="0" max="359" step="1" value="0" class="w-full fs-slider" />
+            <div class="mt-1 grid grid-cols-4 gap-1.5">
+              <button type="button" data-rot="-90" class="fp-rot px-1 py-1 rounded-lg border border-xuan-border bg-white cursor-pointer">−90°</button>
+              <button type="button" data-rot="-1" class="fp-rot px-1 py-1 rounded-lg border border-xuan-border bg-white cursor-pointer">−1°</button>
+              <button type="button" data-rot="1" class="fp-rot px-1 py-1 rounded-lg border border-xuan-border bg-white cursor-pointer">＋1°</button>
+              <button type="button" data-rot="90" class="fp-rot px-1 py-1 rounded-lg border border-xuan-border bg-white cursor-pointer">＋90°</button>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between"><label for="fpOpacity" class="font-semibold text-xuan-ink">疊加透明度</label><span id="fpOpacityLabel" class="font-mono">60%</span></div>
+            <input type="range" id="fpOpacity" min="0" max="100" step="1" value="60" class="w-full fs-slider" />
+          </div>
+          <div>
+            <div class="flex justify-between"><label for="fpGridSize" class="font-semibold text-xuan-ink">疊加範圍大小</label><span id="fpGridSizeLabel" class="font-mono">90%</span></div>
+            <input type="range" id="fpGridSize" min="20" max="150" step="1" value="90" class="w-full fs-slider" />
+          </div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button type="button" id="fpReset" class="px-2 py-1.5 rounded-lg border border-xuan-border bg-white font-semibold cursor-pointer">置中復位</button>
+            <button type="button" id="fpClear" class="px-2 py-1.5 rounded-lg border border-xuan-vermilion/30 bg-xuan-vermilionLight text-xuan-vermilion font-semibold cursor-pointer">清除圖片</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 八、生成風水玄空飛星平面圖（通用高解析 PNG 匯出） -->
+    <section id="sectionPoster" class="bg-xuan-card border-2 border-xuan-champagne/60 rounded-2xl p-5 sm:p-6 shadow-paper space-y-5">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 border-b border-xuan-border pb-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-md text-xs font-serif font-bold bg-xuan-navy text-[#E8D5A3] border border-xuan-champagne/60">
+              通用新中式圖表匯出
+            </span>
+            <h2 class="font-serif font-bold text-lg sm:text-xl text-xuan-ink">
+              八、生成風水玄空飛星平面圖（通用高解析 PNG 匯出）
+            </h2>
+          </div>
+          <p class="text-xs text-xuan-muted mt-1">
+            適用於任何戶型平面圖與坐向。自動整合元運、坐向、流年飛星與神煞（含前一年冬至入氣、當年立春正式生效），支援八向排布（四正及四隅皆可置於上方中間格）、獨立調整九宮格寬高與位置，匯出 1200×1680 高清 PNG。
+          </p>
+        </div>
+
+        <!-- 頂部快捷匯出按鈕 -->
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button type="button" id="posterDownloadBtn" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-xuan-navy text-[#F5E6BE] border border-xuan-champagne hover:bg-xuan-navy/90 transition shadow-sm cursor-pointer">
+            ⬇ 下載高解析 PNG（1200×1680）
+          </button>
+          <button type="button" id="posterCopyTextBtn" class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-xuan-soft text-xuan-ink border border-xuan-border hover:bg-xuan-border/60 transition cursor-pointer">
+            📋 複製九宮文字表
+          </button>
+        </div>
+      </div>
+
+      <!-- 雙欄響應式佈局：左 7 欄海報即時預覽 + 右 5 欄控制項 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- 左欄：即時海報 Canvas 預覽 -->
+        <div class="lg:col-span-7 space-y-2.5">
+          <div class="rounded-2xl border border-xuan-border bg-[#EAE5D9] p-2.5 sm:p-3 shadow-inner">
+            <canvas id="posterCanvas" width="1200" height="1680" class="rounded-xl shadow-paper bg-[#F5F3EC]"></canvas>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-xuan-muted px-1">
+            <span>互動提示：可切換「拖曳：底圖」或「拖曳：九宮格」直接在預覽圖拖曳對齊，並使用滑鼠滾輪縮放底圖。</span>
+            <span class="font-mono">輸出解析度：1200 × 1680 px</span>
+          </div>
+        </div>
+
+        <!-- 右欄：分組控制面板 -->
+        <div class="lg:col-span-5 space-y-4 text-xs">
+          <!-- 組別 1：標題、內容模式與九宮排布 -->
+          <div class="rounded-xl border border-xuan-border bg-white/85 p-4 space-y-3">
+            <h3 class="font-serif font-bold text-sm text-xuan-navy border-b border-xuan-border/70 pb-1.5">
+              1. 標題、排盤模式與九宮方位排布
+            </h3>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label for="posterUnitName" class="block font-semibold text-xuan-ink mb-1">自訂標題（選填）</label>
+                <input type="text" id="posterUnitName" value="" placeholder="留空顯示通用標題（例：新居／某單位）" class="w-full px-2.5 py-1.5 rounded-lg border border-xuan-border bg-white focus:outline-none focus:ring-2 focus:ring-xuan-champagne/60" />
+              </div>
+              <div>
+                <label for="posterContentMode" class="block font-semibold text-xuan-ink mb-1">圖表內容模式</label>
+                <select id="posterContentMode" class="w-full px-2.5 py-1.5 rounded-lg border border-xuan-border bg-white cursor-pointer">
+                  <option value="combined" selected>玄空＋流年綜合</option>
+                  <option value="xuankong">純玄空本命盤</option>
+                  <option value="bazhai">八宅遊年＋流年</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label for="posterSubNote" class="block font-semibold text-xuan-ink mb-1">副標題備註（選填）</label>
+              <input type="text" id="posterSubNote" value="" placeholder="選填備註（例：實測磁北、不計露台範圍）" class="w-full px-2.5 py-1.5 rounded-lg border border-xuan-border bg-white focus:outline-none focus:ring-2 focus:ring-xuan-champagne/60" />
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end">
+              <div>
+                <label for="posterOrientation" class="block font-semibold text-xuan-ink mb-1">九宮格方位排布（上方中間格）</label>
+                <select id="posterOrientation" class="w-full px-2.5 py-1.5 rounded-lg border border-xuan-border bg-white cursor-pointer">
+                  <optgroup label="四正置上">
+                    <option value="south-top" selected>正南上・正北下（傳統洛書）</option>
+                    <option value="north-top">正北上・正南下（地圖北上）</option>
+                    <option value="east-top">正東上・正西下</option>
+                    <option value="west-top">正西上・正東下</option>
+                  </optgroup>
+                  <optgroup label="四隅置上">
+                    <option value="ne-top">東北上・西南下（艮上坤下）</option>
+                    <option value="se-top">東南上・西北下（巽上乾下）</option>
+                    <option value="sw-top">西南上・東北下（坤上艮下）</option>
+                    <option value="nw-top">西北上・東南下（乾上巽下）</option>
+                  </optgroup>
+                </select>
+              </div>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer py-1.5">
+                <input type="checkbox" id="posterShowEdgeDirs" checked class="accent-xuan-navy" />
+                <span class="font-medium text-xuan-ink">顯示四邊方位標示</span>
+              </label>
+            </div>
+
+            <!-- 依向首自動對齊按鈕 -->
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" id="posterAlignFacingTop" class="px-2.5 py-1.5 rounded-lg font-semibold bg-xuan-soft text-xuan-ink border border-xuan-border hover:bg-xuan-border/60 transition cursor-pointer">
+                依向首自動對齊（向首置上）
+              </button>
+              <button type="button" id="posterAlignFacingBottom" class="px-2.5 py-1.5 rounded-lg font-semibold bg-xuan-soft text-xuan-ink border border-xuan-border hover:bg-xuan-border/60 transition cursor-pointer">
+                依向首自動對齊（向首置下）
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 gap-2 pt-1 border-t border-xuan-border/60">
+              <div>
+                <div class="flex justify-between mb-1">
+                  <label for="posterCompassTilt" class="font-semibold text-xuan-ink">羅盤北向微調（斜向平面圖適用）</label>
+                  <span id="posterCompassTiltVal" class="font-mono text-xuan-muted">0°</span>
+                </div>
+                <input type="range" id="posterCompassTilt" min="-45" max="45" step="1" value="0" class="w-full fs-slider navy-slider" />
+              </div>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                <input type="checkbox" id="posterIgnoreLimit" checked class="accent-xuan-vermilion" />
+                <span class="text-xuan-ink">超下卦範圍（&gt;4.5°）仍以本山正卦排盤參考</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- 組別 2：底圖與九宮格精準對齊 -->
+          <div class="rounded-xl border border-xuan-border bg-white/85 p-4 space-y-3">
+            <div class="flex items-center justify-between border-b border-xuan-border/70 pb-1.5">
+              <h3 class="font-serif font-bold text-sm text-xuan-navy">2. 底圖與九宮格對齊（切合不同戶型）</h3>
+              <button type="button" id="posterResetAlignBtn" class="text-[11px] px-2 py-0.5 rounded-md bg-xuan-soft border border-xuan-border hover:bg-xuan-border/60 cursor-pointer">
+                重設版面
+              </button>
+            </div>
+
+            <div class="grid grid-cols-3 gap-1.5">
+              <label class="text-center px-2 py-2 rounded-xl font-semibold bg-xuan-ink text-white hover:bg-xuan-ink/90 transition cursor-pointer">
+                上傳平面圖
+                <input type="file" id="posterFile" accept="image/*" class="hidden" />
+              </label>
+              <button type="button" id="posterSyncFpBtn" class="px-2 py-2 rounded-xl font-semibold bg-xuan-goldLight text-xuan-gold border border-xuan-gold/30 hover:bg-xuan-gold/15 transition cursor-pointer">
+                同步第七區底圖
+              </button>
+              <button type="button" id="posterClearImgBtn" class="px-2 py-2 rounded-xl font-semibold bg-xuan-vermilionLight text-xuan-vermilion border border-xuan-vermilion/30 hover:bg-xuan-vermilion/15 transition cursor-pointer">
+                清除底圖
+              </button>
+            </div>
+
+            <!-- 畫布拖曳目標切換 -->
+            <div class="grid grid-cols-2 gap-1.5">
+              <button type="button" id="posterDragImgBtn" class="px-2 py-1.5 rounded-lg font-semibold bg-xuan-navy text-white cursor-pointer">
+                拖曳：底圖
+              </button>
+              <button type="button" id="posterDragGridBtn" class="px-2 py-1.5 rounded-lg font-semibold bg-white border border-xuan-border text-xuan-muted cursor-pointer">
+                拖曳：九宮格
+              </button>
+            </div>
+
+            <!-- 底圖縮放、旋轉與透明度 -->
+            <div class="space-y-2.5">
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <div class="flex justify-between"><label for="posterImgZoom">底圖縮放</label><span id="posterImgZoomVal" class="font-mono">100%</span></div>
+                  <input type="range" id="posterImgZoom" min="20" max="350" step="1" value="100" class="w-full fs-slider navy-slider" />
+                </div>
+                <div>
+                  <div class="flex justify-between"><label for="posterImgAlpha">底圖透明度</label><span id="posterImgAlphaVal" class="font-mono">85%</span></div>
+                  <input type="range" id="posterImgAlpha" min="20" max="100" step="1" value="85" class="w-full fs-slider navy-slider" />
+                </div>
+              </div>
+
+              <div>
+                <div class="flex justify-between"><label for="posterImgRot">底圖旋轉</label><span id="posterImgRotVal" class="font-mono">0°</span></div>
+                <input type="range" id="posterImgRot" min="0" max="359" step="1" value="0" class="w-full fs-slider navy-slider" />
+                <div class="mt-1 grid grid-cols-4 gap-1.5">
+                  <button type="button" data-prot="-90" class="poster-rot-btn px-1 py-1 rounded-lg border border-xuan-border bg-white cursor-pointer">−90°</button>
+                  <button type="button" data-prot="-1" class="poster-rot-btn px-1 py-1 rounded-lg border border-xuan-border bg-white cursor-pointer">−1°</button>
+                  <button type="button" data-prot="1" class="poster-rot-btn px-1 py-1 rounded-lg border border-xuan-border bg-white cursor-pointer">＋1°</button>
+                  <button type="button" data-prot="90" class="poster-rot-btn px-1 py-1 rounded-lg border border-xuan-border bg-white cursor-pointer">＋90°</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 獨立九宮格寬高與位置 -->
+            <div class="space-y-2.5 pt-2 border-t border-xuan-border/60">
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <div class="flex justify-between"><label for="posterGridW">九宮格寬度</label><span id="posterGridWVal" class="font-mono">84%</span></div>
+                  <input type="range" id="posterGridW" min="45" max="92" step="1" value="84" class="w-full fs-slider" />
+                </div>
+                <div>
+                  <div class="flex justify-between"><label for="posterGridH">九宮格高度</label><span id="posterGridHVal" class="font-mono">64%</span></div>
+                  <input type="range" id="posterGridH" min="38" max="70" step="1" value="64" class="w-full fs-slider" />
+                </div>
+                <div>
+                  <div class="flex justify-between"><label for="posterGridX">九宮格水平位置</label><span id="posterGridXVal" class="font-mono">0%</span></div>
+                  <input type="range" id="posterGridX" min="-15" max="15" step="1" value="0" class="w-full fs-slider" />
+                </div>
+                <div>
+                  <div class="flex justify-between"><label for="posterGridY">九宮格垂直位置</label><span id="posterGridYVal" class="font-mono">0%</span></div>
+                  <input type="range" id="posterGridY" min="-12" max="12" step="1" value="0" class="w-full fs-slider" />
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between"><label for="posterCardAlpha">卡片不透明度</label><span id="posterCardAlphaVal" class="font-mono">85%</span></div>
+                <input type="range" id="posterCardAlpha" min="45" max="95" step="1" value="85" class="w-full fs-slider navy-slider" />
+              </div>
+              <p class="text-[11px] text-xuan-muted leading-relaxed">
+                可獨立調整九宮格寬高與位置，使格線貼齊室內四面外牆，並將任何一側的露台或窗台留於格線之外。
+              </p>
+            </div>
+          </div>
+
+          <!-- 組別 3：各宮空間名稱、評級與建議自訂（可摺疊） -->
+          <details class="rounded-xl border border-xuan-border bg-white/85 p-4 group">
+            <summary class="font-serif font-bold text-sm text-xuan-navy cursor-pointer flex items-center justify-between select-none">
+              <span>進階：自訂各宮空間名稱、評級與佈局備註（選填）</span>
+              <span class="text-xs text-xuan-muted group-open:rotate-180 transition-transform">▼</span>
+            </summary>
+            <div class="mt-3 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] text-xuan-muted">留空則自動生成通用建議；輸入後即時更新海報。</span>
+                <button type="button" id="posterResetCustomBtn" class="shrink-0 px-2.5 py-1 rounded-lg bg-xuan-vermilionLight text-xuan-vermilion border border-xuan-vermilion/30 font-semibold cursor-pointer">
+                  清空全部自訂
+                </button>
+              </div>
+              <div id="posterPalaceEditorList" class="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
+                <!-- JS 動態生成 9 宮自訂編輯器 -->
+              </div>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      // =========================================================================
+      // 第一至第七區：八卦、二十四山、八宅、玄空飛星、命卦、流年與平面圖疊加
+      // =========================================================================
+      const BAGUA_LIST = [
+        {
+          key: 'kan', name: '坎', fullName: '坎卦', houseName: '坎宅', zhi: '子',
+          direction: '北', dirFull: '子（正北）', centerDeg: 0, startDeg: 337.5, endDeg: 22.5,
+          element: '水', group: 'east', groupLabel: '東四宅', loShu: 1,
+          mountains: ['壬', '子', '癸'],
+          houseDesc: '坎卦屬水，坐子（0°正北）向午（180°正南）。屬東四宅，氣場偏沉靜內斂，利智謀與流動財氣，宜留意寒濕與水火平衡。'
+        },
+        {
+          key: 'gen', name: '艮', fullName: '艮卦', houseName: '艮宅', zhi: '艮',
+          direction: '東北', dirFull: '艮（東北）', centerDeg: 45, startDeg: 22.5, endDeg: 67.5,
+          element: '土', group: 'west', groupLabel: '西四宅', loShu: 8,
+          mountains: ['丑', '艮', '寅'],
+          houseDesc: '艮卦屬土，坐艮（45°東北）向坤（225°西南）。屬西四宅，有止靜穩重之象，利根基與蓄勢，忌門前直衝或格局過於閉塞。'
+        },
+        {
+          key: 'zhen', name: '震', fullName: '震卦', houseName: '震宅', zhi: '卯',
+          direction: '東', dirFull: '卯（正東）', centerDeg: 90, startDeg: 67.5, endDeg: 112.5,
+          element: '木', group: 'east', groupLabel: '東四宅', loShu: 3,
+          mountains: ['甲', '卯', '乙'],
+          houseDesc: '震卦屬木，坐卯（90°正東）向酉（270°正西）。屬東四宅，具生發上升之氣，利開拓與活力，宜保持明亮通透以助木氣舒展。'
+        },
+        {
+          key: 'xun', name: '巽', fullName: '巽卦', houseName: '巽宅', zhi: '巽',
+          direction: '東南', dirFull: '巽（東南）', centerDeg: 135, startDeg: 112.5, endDeg: 157.5,
+          element: '木', group: 'east', groupLabel: '東四宅', loShu: 4,
+          mountains: ['辰', '巽', '巳'],
+          houseDesc: '巽卦屬木，坐巽（135°東南）向乾（315°西北）。屬東四宅，主風氣流通、文昌與人際延展，宜納清風與柔和光線。'
+        },
+        {
+          key: 'li', name: '離', fullName: '離卦', houseName: '離宅', zhi: '午',
+          direction: '南', dirFull: '午（正南）', centerDeg: 180, startDeg: 157.5, endDeg: 202.5,
+          element: '火', group: 'east', groupLabel: '東四宅', loShu: 9,
+          mountains: ['丙', '午', '丁'],
+          houseDesc: '離卦屬火，坐午（180°正南）向子（0°正北）。屬東四宅，光明顯赫、重名聲與文采，宜防燥烈之氣，講究水火既濟。'
+        },
+        {
+          key: 'kun', name: '坤', fullName: '坤卦', houseName: '坤宅', zhi: '坤',
+          direction: '西南', dirFull: '坤（西南）', centerDeg: 225, startDeg: 202.5, endDeg: 247.5,
+          element: '土', group: 'west', groupLabel: '西四宅', loShu: 2,
+          mountains: ['未', '坤', '申'],
+          houseDesc: '坤卦屬土，坐坤（225°西南）向艮（45°東北）。屬西四宅，厚德載物、主女主人與家庭凝聚，宜穩重整潔，避免陰暗潮濕。'
+        },
+        {
+          key: 'dui', name: '兌', fullName: '兌卦', houseName: '兌宅', zhi: '酉',
+          direction: '西', dirFull: '酉（正西）', centerDeg: 270, startDeg: 247.5, endDeg: 292.5,
+          element: '金', group: 'west', groupLabel: '西四宅', loShu: 7,
+          mountains: ['庚', '酉', '辛'],
+          houseDesc: '兌卦屬金，坐酉（270°正西）向卯（90°正東）。屬西四宅，主悅樂、口才與交際，宜保持明朗清淨，忌金氣過肅或雜物堆疊。'
+        },
+        {
+          key: 'qian', name: '乾', fullName: '乾卦', houseName: '乾宅', zhi: '乾',
+          direction: '西北', dirFull: '乾（西北）', centerDeg: 315, startDeg: 292.5, endDeg: 337.5,
+          element: '金', group: 'west', groupLabel: '西四宅', loShu: 6,
+          mountains: ['戌', '乾', '亥'],
+          houseDesc: '乾卦屬金，坐乾（315°西北）向巽（135°東南）。屬西四宅，剛健尊貴、主男主人與決策領導，宜格局方正大氣，忌污穢壓迫。'
+        }
+      ];
+
+      // 二十四山完整列表（每山 15°，以「子」嚴格置於 0° 中心）
+      const TWENTY_FOUR_MOUNTAINS = [
+        { name: '子', guaKey: 'kan', center: 0, start: 352.5, end: 7.5 },
+        { name: '癸', guaKey: 'kan', center: 15, start: 7.5, end: 22.5 },
+        { name: '丑', guaKey: 'gen', center: 30, start: 22.5, end: 37.5 },
+        { name: '艮', guaKey: 'gen', center: 45, start: 37.5, end: 52.5 },
+        { name: '寅', guaKey: 'gen', center: 60, start: 52.5, end: 67.5 },
+        { name: '甲', guaKey: 'zhen', center: 75, start: 67.5, end: 82.5 },
+        { name: '卯', guaKey: 'zhen', center: 90, start: 82.5, end: 97.5 },
+        { name: '乙', guaKey: 'zhen', center: 105, start: 97.5, end: 112.5 },
+        { name: '辰', guaKey: 'xun', center: 120, start: 112.5, end: 127.5 },
+        { name: '巽', guaKey: 'xun', center: 135, start: 127.5, end: 142.5 },
+        { name: '巳', guaKey: 'xun', center: 150, start: 142.5, end: 157.5 },
+        { name: '丙', guaKey: 'li', center: 165, start: 157.5, end: 172.5 },
+        { name: '午', guaKey: 'li', center: 180, start: 172.5, end: 187.5 },
+        { name: '丁', guaKey: 'li', center: 195, start: 187.5, end: 202.5 },
+        { name: '未', guaKey: 'kun', center: 210, start: 202.5, end: 217.5 },
+        { name: '坤', guaKey: 'kun', center: 225, start: 217.5, end: 232.5 },
+        { name: '申', guaKey: 'kun', center: 240, start: 232.5, end: 247.5 },
+        { name: '庚', guaKey: 'dui', center: 255, start: 247.5, end: 262.5 },
+        { name: '酉', guaKey: 'dui', center: 270, start: 262.5, end: 277.5 },
+        { name: '辛', guaKey: 'dui', center: 285, start: 277.5, end: 292.5 },
+        { name: '戌', guaKey: 'qian', center: 300, start: 292.5, end: 307.5 },
+        { name: '乾', guaKey: 'qian', center: 315, start: 307.5, end: 322.5 },
+        { name: '亥', guaKey: 'qian', center: 330, start: 322.5, end: 337.5 },
+        { name: '壬', guaKey: 'kan', center: 345, start: 337.5, end: 352.5 }
+      ];
+
+      // 大游年歌訣表
+      const YOUNIAN_ORDER = ['kan', 'gen', 'zhen', 'xun', 'li', 'kun', 'dui', 'qian'];
+      const YOUNIAN_SONG = {
+        qian: '六天五禍絕延生', kan: '五天生延絕禍六', gen: '六絕禍生延天五', zhen: '延生禍絕五天六',
+        xun: '天五六禍生絕延', li: '六五絕延禍生天', kun: '天延絕生禍五六', dui: '生禍延絕六五天'
+      };
+      const YOUNIAN_STAR = { 六: '六煞', 天: '天醫', 五: '五鬼', 禍: '禍害', 絕: '絕命', 延: '延年', 生: '生氣' };
+      const EIGHT_MANSIONS_TABLE = {};
+      for (const home of Object.keys(YOUNIAN_SONG)) {
+        const table = { [home]: '伏位' };
+        const start = YOUNIAN_ORDER.indexOf(home);
+        [...YOUNIAN_SONG[home]].forEach((ch, idx) => {
+          table[YOUNIAN_ORDER[(start + idx + 1) % 8]] = YOUNIAN_STAR[ch];
+        });
+        EIGHT_MANSIONS_TABLE[home] = table;
+      }
+
+      // 八宅星曜性質
+      const STAR_META = {
+        生氣: {
+          type: 'auspicious', rank: '大吉', element: '貪狼木',
+          badgeClass: 'bg-xuan-jadeLight text-xuan-jade border-xuan-jade/30',
+          cardBorder: 'border-xuan-jade/35 bg-xuan-jadeLight/35',
+          summary: '生發旺氣，最利事業拓展、升遷發展與家運興旺，宜作大門、客廳或主臥。'
+        },
+        天醫: {
+          type: 'auspicious', rank: '吉', element: '巨門土',
+          badgeClass: 'bg-xuan-jadeLight text-xuan-jade border-xuan-jade/25',
+          cardBorder: 'border-xuan-jade/25 bg-xuan-jadeLight/20',
+          summary: '主健康調理、貴人扶持與正財進益，適合大門、臥室或書房調理身心。'
+        },
+        延年: {
+          type: 'auspicious', rank: '中吉', element: '武曲金',
+          badgeClass: 'bg-xuan-goldLight text-xuan-gold border-xuan-gold/30',
+          cardBorder: 'border-xuan-gold/30 bg-xuan-goldLight/25',
+          summary: '主婚姻和合、人際圓融與長久穩健，利大門、夫妻房或合作洽談空間。'
+        },
+        伏位: {
+          type: 'neutral', rank: '平吉', element: '輔弼木',
+          badgeClass: 'bg-xuan-soft text-xuan-ink border-xuan-border',
+          cardBorder: 'border-xuan-border bg-xuan-soft/45',
+          summary: '主安定守成、循序漸進，宜作書房、靜修處或平穩過渡之用，氣勢較平緩。'
+        },
+        禍害: {
+          type: 'inauspicious', rank: '凶', element: '祿存土',
+          badgeClass: 'bg-xuan-goldLight text-xuan-gold border-xuan-gold/30',
+          cardBorder: 'border-xuan-gold/25 bg-white',
+          summary: '易招口舌是非、小人阻滯或情緒煩躁，不宜久留，宜保持安靜與整潔。'
+        },
+        六煞: {
+          type: 'inauspicious', rank: '凶', element: '文曲水',
+          badgeClass: 'bg-xuan-vermilionLight text-xuan-vermilion border-xuan-vermilion/25',
+          cardBorder: 'border-xuan-vermilion/20 bg-white',
+          summary: '易生家庭摩擦、感情困擾或思慮過多，大門或臥室遇此方宜留意溝通與氣場。'
+        },
+        五鬼: {
+          type: 'inauspicious', rank: '大凶', element: '廉貞火',
+          badgeClass: 'bg-xuan-vermilionLight text-xuan-vermilion border-xuan-vermilion/35',
+          cardBorder: 'border-xuan-vermilion/30 bg-xuan-vermilionLight/20',
+          summary: '主變動反覆、意外損耗或夜不安寧，大門或灶位在此方位須謹慎化解。'
+        },
+        絕命: {
+          type: 'inauspicious', rank: '大凶', element: '破軍金',
+          badgeClass: 'bg-xuan-vermilionLight text-xuan-vermilion border-xuan-vermilion/35',
+          cardBorder: 'border-xuan-vermilion/35 bg-xuan-vermilionLight/25',
+          summary: '八宅中最重之凶星，主耗損、健康壓力與重大波折，大門與主臥應盡量避開。'
+        }
+      };
+
+      // 元運名稱對照
+      const PERIOD_LABELS = {
+        1: '一運', 2: '二運', 3: '三運', 4: '四運',
+        5: '五運', 6: '六運', 7: '七運', 8: '八運', 9: '九運'
+      };
+
+      // 九星名稱、簡稱與五行
+      const FLYING_STAR_NAMES = {
+        1: { name: '一白貪狼', short: '1白', fullShort: '一白', element: '水', trait: '文昌/人緣/桃花/流動' },
+        2: { name: '二黑巨門', short: '2黑', fullShort: '二黑', element: '土', trait: '病符/女眷/土地/穩重' },
+        3: { name: '三碧祿存', short: '3碧', fullShort: '三碧', element: '木', trait: '是非/口舌/衝勁/木氣' },
+        4: { name: '四綠文曲', short: '4綠', fullShort: '四綠', element: '木', trait: '學業/科名/風氣/創作' },
+        5: { name: '五黃廉貞', short: '5黃', fullShort: '五黃', element: '土', trait: '煞氣/重災/中宮核心' },
+        6: { name: '六白武曲', short: '6白', fullShort: '六白', element: '金', trait: '偏財/權貴/領導/金氣' },
+        7: { name: '七赤破軍', short: '7赤', fullShort: '七赤', element: '金', trait: '交際/口才/兌金/防損' },
+        8: { name: '八白左輔', short: '8白', fullShort: '八白', element: '土', trait: '正財/置業/艮土/八運旺星' },
+        9: { name: '九紫右弼', short: '9紫', fullShort: '九紫', element: '火', trait: '喜慶/名望/離火/九運當令' }
+      };
+
+      // 洛書九宮標準順序（南上北下）
+      const LO_SHU_LAYOUT = [
+        { key: 'xun', label: '巽宮', dir: '東南', loShu: 4 },
+        { key: 'li', label: '離宮', dir: '正南', loShu: 9 },
+        { key: 'kun', label: '坤宮', dir: '西南', loShu: 2 },
+        { key: 'zhen', label: '震宮', dir: '正東', loShu: 3 },
+        { key: 'center', label: '中宮', dir: '中央', loShu: 5 },
+        { key: 'dui', label: '兌宮', dir: '正西', loShu: 7 },
+        { key: 'gen', label: '艮宮', dir: '東北', loShu: 8 },
+        { key: 'kan', label: '坎宮', dir: '正北', loShu: 1 },
+        { key: 'qian', label: '乾宮', dir: '西北', loShu: 6 }
+      ];
+
+      // 應用程式狀態
+      const state = {
+        facingDeg: 180,
+        doorDeg: 180,
+        period: 9,
+        ignoreLimit: false,
+        gridMode: '24',
+        compassActive: false,
+        orientationHandler: null,
+        isDraggingDoorOnPlan: false
+      };
+
+      // DOM 快取
+      const dom = {
+        facingSlider: document.getElementById('facingSlider'),
+        facingInput: document.getElementById('facingInput'),
+        doorSlider: document.getElementById('doorSlider'),
+        doorInput: document.getElementById('doorInput'),
+        facingReadout: document.getElementById('facingReadout'),
+        sittingReadout: document.getElementById('sittingReadout'),
+        doorPalaceReadout: document.getElementById('doorPalaceReadout'),
+        doorRelFacingReadout: document.getElementById('doorRelFacingReadout'),
+        facingPresetsGrid: document.getElementById('facingPresetsGrid'),
+        doorPresetsGrid: document.getElementById('doorPresetsGrid'),
+        deviceCompassBtn: document.getElementById('deviceCompassBtn'),
+        deviceCompassBtnText: document.getElementById('deviceCompassBtnText'),
+        stopCompassBtn: document.getElementById('stopCompassBtn'),
+        resetDefaultBtn: document.getElementById('resetDefaultBtn'),
+        gridMode8Btn: document.getElementById('gridMode8Btn'),
+        gridMode24Btn: document.getElementById('gridMode24Btn'),
+        compassDynamicLayer: document.getElementById('compassDynamicLayer'),
+        floorplanSvg: document.getElementById('floorplanSvg'),
+        floorplanDynamicLayer: document.getElementById('floorplanDynamicLayer'),
+        headerGuaBadge: document.getElementById('headerGuaBadge'),
+        headerGroupBadge: document.getElementById('headerGroupBadge'),
+        bannerEastWestTag: document.getElementById('bannerEastWestTag'),
+        bannerMountainTag: document.getElementById('bannerMountainTag'),
+        bannerHouseTitle: document.getElementById('bannerHouseTitle'),
+        bannerSittingFacing: document.getElementById('bannerSittingFacing'),
+        bannerHouseDesc: document.getElementById('bannerHouseDesc'),
+        bannerDoorDegree: document.getElementById('bannerDoorDegree'),
+        bannerDoorStarName: document.getElementById('bannerDoorStarName'),
+        bannerDoorAusBadge: document.getElementById('bannerDoorAusBadge'),
+        bannerDoorAdvice: document.getElementById('bannerDoorAdvice'),
+        bannerPeriodLabel: document.getElementById('bannerPeriodLabel'),
+        bannerFlyingStarSummary: document.getElementById('bannerFlyingStarSummary'),
+        bannerFlyingStarNote: document.getElementById('bannerFlyingStarNote'),
+        eightMansionsSubtitle: document.getElementById('eightMansionsSubtitle'),
+        eightMansionsGroupPill: document.getElementById('eightMansionsGroupPill'),
+        eightMansionsGrid: document.getElementById('eightMansionsGrid'),
+        periodSelect: document.getElementById('periodSelect'),
+        ignoreLimitCheck: document.getElementById('ignoreLimitCheck'),
+        flyingStarSubtitle: document.getElementById('flyingStarSubtitle'),
+        wangStarBadge: document.getElementById('wangStarBadge'),
+        loShuGrid: document.getElementById('loShuGrid'),
+        flyingStarInsights: document.getElementById('flyingStarInsights'),
+        statusToast: document.getElementById('statusToast'),
+        statusToastInner: document.getElementById('statusToastInner'),
+        statusToastText: document.getElementById('statusToastText'),
+        closeToastBtn: document.getElementById('closeToastBtn')
+      };
+
+      function showToast(msg) {
+        dom.statusToastText.textContent = msg;
+        dom.statusToast.classList.remove('hidden');
+      }
+
+      function hideToast() {
+        dom.statusToast.classList.add('hidden');
+      }
+
+      function normalizeDeg(deg) {
+        const num = Number(deg);
+        if (!Number.isFinite(num)) return 0;
+        return ((num % 360) + 360) % 360;
+      }
+
+      function angleDiff(a, b) {
+        const diff = Math.abs(normalizeDeg(a) - normalizeDeg(b)) % 360;
+        return diff > 180 ? 360 - diff : diff;
+      }
+
+      function getBaguaByDeg(deg) {
+        const d = normalizeDeg(deg);
+        for (const gua of BAGUA_LIST) {
+          if (gua.startDeg > gua.endDeg) {
+            if (d >= gua.startDeg || d < gua.endDeg) return gua;
+          } else if (d >= gua.startDeg && d < gua.endDeg) {
+            return gua;
+          }
+        }
+        return BAGUA_LIST[0];
+      }
+
+      function getMountainByDeg(deg) {
+        const d = normalizeDeg(deg);
+        for (const mt of TWENTY_FOUR_MOUNTAINS) {
+          if (mt.start > mt.end) {
+            if (d >= mt.start || d < mt.end) return mt;
+          } else if (d >= mt.start && d < mt.end) {
+            return mt;
+          }
+        }
+        return TWENTY_FOUR_MOUNTAINS[0];
+      }
+
+      function getBaguaByKey(key) {
+        return BAGUA_LIST.find((g) => g.key === key) || BAGUA_LIST[0];
+      }
+
+      function getPeriodWangStar(period) {
+        const p = Number(period);
+        return { currentWang: p, nextWang: p === 9 ? 1 : p + 1 };
+      }
+
+      function stepStar(starNum, step, isForward) {
+        const delta = isForward ? step : -step;
+        return ((starNum - 1 + delta) % 9 + 9) % 9 + 1;
+      }
+
+      function calculateFlyingStars(sittingMt, facingMt, period) {
+        const loShuOrbit = ['center', 'qian', 'dui', 'gen', 'li', 'kan', 'kun', 'zhen', 'xun'];
+        const periodStars = Object.fromEntries(loShuOrbit.map((key, idx) => [key, stepStar(period, idx, true)]));
+        const yang = new Set('壬甲丙庚乾坤艮巽寅申巳亥');
+        function fliesForward(mt, star) {
+          if (star === 5) return yang.has(mt.name);
+          const slot = getBaguaByKey(mt.guaKey).mountains.indexOf(mt.name);
+          return yang.has(BAGUA_LIST.find((g) => g.loShu === star).mountains[slot]);
+        }
+        const mountainStartStar = periodStars[sittingMt.guaKey];
+        const facingStartStar = periodStars[facingMt.guaKey];
+        const mountainForward = fliesForward(sittingMt, mountainStartStar);
+        const facingForward = fliesForward(facingMt, facingStartStar);
+
+        const mountainStars = {};
+        const facingStars = {};
+        loShuOrbit.forEach((palaceKey, idx) => {
+          mountainStars[palaceKey] = stepStar(mountainStartStar, idx, mountainForward);
+          facingStars[palaceKey] = stepStar(facingStartStar, idx, facingForward);
+        });
+
+        const result = {};
+        LO_SHU_LAYOUT.forEach((item) => {
+          result[item.key] = {
+            ...item,
+            periodStar: periodStars[item.key],
+            mountainStar: mountainStars[item.key],
+            facingStar: facingStars[item.key]
+          };
+        });
+
+        return { palaces: result, mountainForward, facingForward };
+      }
+
+      function initPresets() {
+        dom.facingPresetsGrid.innerHTML = '';
+        dom.doorPresetsGrid.innerHTML = '';
+
+        BAGUA_LIST.forEach((gua) => {
+          const shortDir = gua.centerDeg === 0 ? '0°子北' : `${gua.centerDeg}°${gua.zhi}`;
+          const fBtn = document.createElement('button');
+          fBtn.type = 'button';
+          fBtn.dataset.deg = gua.centerDeg;
+          fBtn.className = 'preset-facing-btn px-2 py-1.5 rounded-xl text-xs font-serif font-semibold border border-xuan-border bg-xuan-soft/70 hover:bg-xuan-vermilion hover:text-white hover:border-xuan-vermilion transition cursor-pointer';
+          fBtn.textContent = `向${shortDir}`;
+          fBtn.addEventListener('click', () => setFacingDeg(gua.centerDeg));
+          dom.facingPresetsGrid.appendChild(fBtn);
+
+          const dBtn = document.createElement('button');
+          dBtn.type = 'button';
+          dBtn.dataset.deg = gua.centerDeg;
+          dBtn.className = 'preset-door-btn px-2 py-1.5 rounded-xl text-xs font-serif font-semibold border border-xuan-border bg-xuan-soft/70 hover:bg-xuan-jade hover:text-white hover:border-xuan-jade transition cursor-pointer';
+          dBtn.textContent = `門${shortDir}`;
+          dBtn.addEventListener('click', () => setDoorDeg(gua.centerDeg));
+          dom.doorPresetsGrid.appendChild(dBtn);
+        });
+      }
+
+      function setFacingDeg(deg) {
+        const norm = normalizeDeg(Math.round(normalizeDeg(deg) * 10) / 10);
+        state.facingDeg = norm;
+        state.doorDeg = norm;
+        dom.doorSlider.value = norm;
+        dom.doorInput.value = norm;
+        dom.facingSlider.value = norm;
+        dom.facingInput.value = norm;
+        queueRender();
+      }
+
+      function setDoorDeg(deg) {
+        const norm = normalizeDeg(Math.round(normalizeDeg(deg) * 10) / 10);
+        state.doorDeg = norm;
+        dom.doorSlider.value = norm;
+        dom.doorInput.value = norm;
+        queueRender();
+      }
+
+      function renderIdentityBanner(facingGua, sittingGua, sittingDeg, facingMt, sittingMt, doorGua, doorStarName, flyingData) {
+        const starInfo = STAR_META[doorStarName];
+        const isAuspicious = starInfo.type === 'auspicious';
+        const isNeutral = starInfo.type === 'neutral';
+
+        dom.headerGuaBadge.textContent = `${sittingGua.houseName}（坐${sittingMt.name}向${facingMt.name}）`;
+        dom.headerGroupBadge.textContent = sittingGua.groupLabel;
+
+        dom.bannerEastWestTag.textContent = `${sittingGua.groupLabel} · ${sittingGua.element}行`;
+        dom.bannerEastWestTag.className = sittingGua.group === 'east'
+          ? 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-xuan-jadeLight text-xuan-jade border border-xuan-jade/25'
+          : 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-xuan-goldLight text-xuan-gold border border-xuan-gold/30';
+
+        dom.bannerMountainTag.textContent = `二十四山：${sittingMt.name}山${facingMt.name}向`;
+        dom.bannerHouseTitle.textContent = sittingGua.houseName;
+        dom.bannerSittingFacing.textContent = `坐${sittingMt.name}（${sittingDeg.toFixed(1)}°）向${facingMt.name}（${state.facingDeg.toFixed(1)}°）`;
+        dom.bannerHouseDesc.textContent = sittingGua.houseDesc;
+
+        dom.bannerDoorDegree.textContent = `門角 ${state.doorDeg.toFixed(1)}° · ${doorGua.direction}（${doorGua.name}宮）`;
+        dom.bannerDoorStarName.textContent = `${doorStarName}星`;
+
+        if (isAuspicious) {
+          dom.bannerDoorAusBadge.textContent = `${starInfo.rank} · 八宅吉位`;
+          dom.bannerDoorAusBadge.className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-xuan-jadeLight text-xuan-jade border border-xuan-jade/30';
+        } else if (isNeutral) {
+          dom.bannerDoorAusBadge.textContent = `${starInfo.rank} · 穩守之位`;
+          dom.bannerDoorAusBadge.className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-xuan-goldLight text-xuan-gold border border-xuan-gold/30';
+        } else {
+          dom.bannerDoorAusBadge.textContent = `${starInfo.rank} · 八宅凶位`;
+          dom.bannerDoorAusBadge.className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-xuan-vermilionLight text-xuan-vermilion border border-xuan-vermilion/30';
+        }
+
+        dom.bannerDoorAdvice.textContent = starInfo.summary;
+        dom.bannerPeriodLabel.textContent = PERIOD_LABELS[state.period];
+
+        const doorPalaceFly = flyingData.palaces[doorGua.key];
+        dom.bannerFlyingStarSummary.textContent = `${doorGua.name}宮 · 運 ${doorPalaceFly.periodStar} / 山 ${doorPalaceFly.mountainStar} / 向 ${doorPalaceFly.facingStar}`;
+
+        const { currentWang, nextWang } = getPeriodWangStar(state.period);
+        const highlights = [];
+        if (doorPalaceFly.facingStar === currentWang) highlights.push(`向星得令「${currentWang}」旺財納氣`);
+        if (doorPalaceFly.mountainStar === currentWang) highlights.push(`山星得令「${currentWang}」旺丁靠山`);
+        if (doorPalaceFly.facingStar === nextWang || doorPalaceFly.mountainStar === nextWang) {
+          highlights.push(`帶進氣星「${nextWang}」`);
+        }
+        dom.bannerFlyingStarNote.textContent = highlights.length > 0
+          ? `門位亮點：${highlights.join('；')}。`
+          : `當令旺星為「${currentWang}」，進氣星為「${nextWang}」；可結合向星與山星五行生剋佈局。`;
+      }
+
+      function renderControlsReadout(facingGua, sittingGua, sittingDeg, doorGua) {
+        const facingMt = getMountainByDeg(state.facingDeg);
+        const sittingMt = getMountainByDeg(sittingDeg);
+        dom.facingReadout.textContent = `${state.facingDeg.toFixed(1)}° · ${facingMt.name}（${facingGua.direction}·${facingGua.name}卦）`;
+        dom.sittingReadout.textContent = `${sittingDeg.toFixed(1)}° · ${sittingMt.name}（${sittingGua.direction}·${sittingGua.houseName}）`;
+        dom.doorPalaceReadout.textContent = `${doorGua.name}宮（${doorGua.direction}）`;
+        dom.doorRelFacingReadout.textContent = `${angleDiff(state.doorDeg, state.facingDeg).toFixed(1)}°`;
+
+        document.querySelectorAll('.preset-facing-btn').forEach((btn) => {
+          const active = angleDiff(Number(btn.dataset.deg), state.facingDeg) < 15;
+          btn.classList.toggle('bg-xuan-vermilion', active);
+          btn.classList.toggle('text-white', active);
+          btn.classList.toggle('border-xuan-vermilion', active);
+        });
+
+        document.querySelectorAll('.preset-door-btn').forEach((btn) => {
+          const active = angleDiff(Number(btn.dataset.deg), state.doorDeg) < 20;
+          btn.classList.toggle('bg-xuan-jade', active);
+          btn.classList.toggle('text-white', active);
+          btn.classList.toggle('border-xuan-jade', active);
+        });
+      }
+
+      function renderCompass(sittingDeg, doorGua) {
+        const cx = 200;
+        const cy = 200;
+        let svgContent = '';
+
+        const polarToCartesian = (angleDeg, radius) => {
+          const rad = ((angleDeg - 90) * Math.PI) / 180;
+          return { x: cx + radius * Math.cos(rad), y: cy + radius * Math.sin(rad) };
+        };
+
+        const describeSector = (startDeg, endDeg, innerR, outerR) => {
+          const s = normalizeDeg(startDeg);
+          const e = normalizeDeg(endDeg);
+          let sweep = (e - s + 360) % 360;
+          if (sweep === 0) sweep = 360;
+          const largeArc = sweep > 180 ? 1 : 0;
+          const p1 = polarToCartesian(s, outerR);
+          const p2 = polarToCartesian(s + sweep, outerR);
+          const p3 = polarToCartesian(s + sweep, innerR);
+          const p4 = polarToCartesian(s, innerR);
+          return [
+            `M ${p1.x.toFixed(2)} ${p1.y.toFixed(2)}`,
+            `A ${outerR} ${outerR} 0 ${largeArc} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`,
+            `L ${p3.x.toFixed(2)} ${p3.y.toFixed(2)}`,
+            `A ${innerR} ${innerR} 0 ${largeArc} 0 ${p4.x.toFixed(2)} ${p4.y.toFixed(2)}`,
+            'Z'
+          ].join(' ');
+        };
+
+        BAGUA_LIST.forEach((gua, index) => {
+          const isDoorSector = gua.key === doorGua.key;
+          const fill = isDoorSector
+            ? 'rgba(31, 110, 90, 0.18)'
+            : index % 2 === 0 ? 'rgba(252, 251, 247, 0.7)' : 'rgba(221,211,192,0.48)';
+          svgContent += `<path d="${describeSector(gua.centerDeg - 22.5, gua.centerDeg + 22.5, 135, 184)}" fill="${fill}" stroke="#C8B99B" />`;
+          const midPos = polarToCartesian(gua.centerDeg, 160);
+          const isZiNorth = gua.centerDeg === 0;
+          const topLabel = isZiNorth ? '0°子·坎北' : `${gua.name}·${gua.zhi}`;
+          svgContent += `
+            <text x="${midPos.x.toFixed(1)}" y="${(midPos.y - 4).toFixed(1)}" text-anchor="middle"
+              fill="${isZiNorth ? '#B92B27' : '#1E1B18'}" font-size="${isZiNorth ? '13' : '13.5'}" font-weight="bold" font-family="'Noto Serif TC', serif">
+              ${topLabel}
+            </text>
+            <text x="${midPos.x.toFixed(1)}" y="${(midPos.y + 12).toFixed(1)}" text-anchor="middle"
+              fill="#5C554C" font-size="10" font-family="monospace">
+              ${gua.centerDeg}°${isZiNorth ? ' (正北)' : ''}
+            </text>
+          `;
+        });
+
+        if (state.gridMode === '24') {
+          TWENTY_FOUR_MOUNTAINS.forEach((mt, idx) => {
+            const isZi = mt.name === '子';
+            const fill = isZi
+              ? 'rgba(185, 43, 39, 0.16)'
+              : idx % 2 === 0 ? 'rgba(255,255,255,0.6)' : 'rgba(221,211,192,0.48)';
+            svgContent += `<path d="${describeSector(mt.center - 7.5, mt.center + 7.5, 86, 134)}" fill="${fill}" stroke="#C8B99B" stroke-width="0.9" />`;
+            const pos = polarToCartesian(mt.center, 110);
+            svgContent += `
+              <text x="${pos.x.toFixed(1)}" y="${(pos.y + 3.5).toFixed(1)}" text-anchor="middle"
+                fill="${isZi ? '#B92B27' : '#1E1B18'}" font-size="${isZi ? '11.5' : '10.5'}" font-weight="700" font-family="'Noto Serif TC', serif">
+                ${mt.name}
+              </text>
+            `;
+          });
+        } else {
+          svgContent += `<circle cx="${cx}" cy="${cy}" r="134" fill="none" stroke="#C8B99B" stroke-width="1.2" />`;
+          svgContent += `<circle cx="${cx}" cy="${cy}" r="86" fill="none" stroke="#D8CCB6" stroke-width="1" stroke-dasharray="3 3" />`;
+          for (let deg = 0; deg < 360; deg += 15) {
+            const outer = polarToCartesian(deg, 134);
+            const inner = polarToCartesian(deg, deg % 45 === 0 ? 123 : 128);
+            svgContent += `<line x1="${outer.x.toFixed(1)}" y1="${outer.y.toFixed(1)}" x2="${inner.x.toFixed(1)}" y2="${inner.y.toFixed(1)}" stroke="#8C7E66" stroke-width="${deg % 45 === 0 ? '1.5' : '0.9'}" />`;
+          }
+        }
+
+        svgContent += `<path d="${describeSector(sittingDeg - 15, sittingDeg + 15, 26, 84)}" fill="rgba(30, 27, 24, 0.16)" stroke="#1E1B18" stroke-width="1.2" stroke-dasharray="3 2" />`;
+        const sitLabelPos = polarToCartesian(sittingDeg, 62);
+        svgContent += `<text x="${sitLabelPos.x.toFixed(1)}" y="${(sitLabelPos.y + 3).toFixed(1)}" text-anchor="middle" fill="#1E1B18" font-size="10" font-weight="bold" font-family="'Noto Serif TC', serif">坐</text>`;
+
+        const facingTip = polarToCartesian(state.facingDeg, 186);
+        const facingTail = polarToCartesian(sittingDeg, 75);
+        svgContent += `
+          <line x1="${facingTail.x.toFixed(1)}" y1="${facingTail.y.toFixed(1)}" x2="${facingTip.x.toFixed(1)}" y2="${facingTip.y.toFixed(1)}"
+            stroke="#B92B27" stroke-width="3" stroke-linecap="round" />
+          <circle cx="${facingTip.x.toFixed(1)}" cy="${facingTip.y.toFixed(1)}" r="6.5" fill="#B92B27" stroke="#FCFBF7" stroke-width="2" />
+        `;
+
+        const doorEdgePos = polarToCartesian(state.doorDeg, 174);
+        const doorInnerPos = polarToCartesian(state.doorDeg, 32);
+        svgContent += `
+          <line x1="${doorInnerPos.x.toFixed(1)}" y1="${doorInnerPos.y.toFixed(1)}" x2="${doorEdgePos.x.toFixed(1)}" y2="${doorEdgePos.y.toFixed(1)}"
+            stroke="#1F6E5A" stroke-width="2.5" stroke-dasharray="5 3" />
+          <circle cx="${doorEdgePos.x.toFixed(1)}" cy="${doorEdgePos.y.toFixed(1)}" r="7.5" fill="#1F6E5A" stroke="#FCFBF7" stroke-width="2" />
+        `;
+
+        dom.compassDynamicLayer.innerHTML = svgContent;
+      }
+
+      function renderFloorplan(facingGua, sittingGua, sittingDeg, doorGua) {
+        const cx = 180;
+        const cy = 180;
+        const pointAt = (deg, r) => {
+          const rad = ((deg - 90) * Math.PI) / 180;
+          return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+        };
+
+        const sitPt = pointAt(sittingDeg, 106);
+        const facePt = pointAt(state.facingDeg, 134);
+        const doorOuterPt = pointAt(state.doorDeg, 122);
+        const doorInnerPt = pointAt(state.doorDeg, 96);
+
+        let html = `
+          <text x="180" y="34" text-anchor="middle" fill="#B92B27" font-size="11" font-weight="bold" font-family="'Noto Serif TC', serif">
+            0° = 子（正北）
+          </text>
+          <line x1="${cx}" y1="${cy}" x2="${sitPt.x.toFixed(1)}" y2="${sitPt.y.toFixed(1)}"
+            stroke="#1E1B18" stroke-width="2" stroke-dasharray="4 3" opacity="0.65" />
+          <rect x="${(sitPt.x - 30).toFixed(1)}" y="${(sitPt.y - 11).toFixed(1)}" width="60" height="22" rx="6" fill="#1E1B18" />
+          <text x="${sitPt.x.toFixed(1)}" y="${(sitPt.y + 4).toFixed(1)}" text-anchor="middle"
+            fill="#FCFBF7" font-size="11" font-weight="bold" font-family="'Noto Serif TC', serif">
+            坐·${sittingGua.zhi}
+          </text>
+          <line x1="${cx}" y1="${cy}" x2="${facePt.x.toFixed(1)}" y2="${facePt.y.toFixed(1)}"
+            stroke="#B92B27" stroke-width="3" />
+          <circle cx="${facePt.x.toFixed(1)}" cy="${facePt.y.toFixed(1)}" r="15" fill="#B92B27" />
+          <text x="${facePt.x.toFixed(1)}" y="${(facePt.y + 4).toFixed(1)}" text-anchor="middle"
+            fill="#FFFFFF" font-size="10.5" font-weight="bold" font-family="'Noto Serif TC', serif">
+            向${facingGua.direction}
+          </text>
+          <line x1="${cx}" y1="${cy}" x2="${doorOuterPt.x.toFixed(1)}" y2="${doorOuterPt.y.toFixed(1)}"
+            stroke="#1F6E5A" stroke-width="2" stroke-dasharray="2 3" />
+          <line x1="${doorInnerPt.x.toFixed(1)}" y1="${doorInnerPt.y.toFixed(1)}" x2="${doorOuterPt.x.toFixed(1)}" y2="${doorOuterPt.y.toFixed(1)}"
+            stroke="#1F6E5A" stroke-width="6" stroke-linecap="round" />
+          <circle cx="${doorOuterPt.x.toFixed(1)}" cy="${doorOuterPt.y.toFixed(1)}" r="12" fill="#1F6E5A" stroke="#FCFBF7" stroke-width="2" />
+          <text x="${doorOuterPt.x.toFixed(1)}" y="${(doorOuterPt.y + 4).toFixed(1)}" text-anchor="middle"
+            fill="#FFFFFF" font-size="9.5" font-weight="bold" font-family="'Noto Serif TC', serif">
+            門
+          </text>
+          <rect x="24" y="304" width="312" height="28" rx="8" fill="#FCFBF7" stroke="#DDD3C0" />
+          <text x="180" y="322" text-anchor="middle" fill="#1E1B18" font-size="11" font-family="'Noto Serif TC', serif">
+            宅卦：${sittingGua.houseName}（${sittingGua.groupLabel}）｜門口：${state.doorDeg.toFixed(1)}°（${doorGua.name}宮）
+          </text>
+        `;
+        dom.floorplanDynamicLayer.innerHTML = html;
+      }
+
+      function renderEightMansions(sittingGua, doorGua, facingGuaName) {
+        const starMap = EIGHT_MANSIONS_TABLE[sittingGua.key];
+        dom.eightMansionsSubtitle.textContent =
+          `以「${sittingGua.houseName}（坐${sittingGua.direction}）」推算八方遊年星（南上北下）`;
+        dom.eightMansionsGroupPill.textContent = `${sittingGua.groupLabel} · 本卦${sittingGua.name}`;
+
+        let cardsHtml = '';
+        LO_SHU_LAYOUT.forEach((cell) => {
+          if (cell.key === 'center') {
+            cardsHtml += `
+              <div class="rounded-xl border border-xuan-border bg-xuan-soft p-2.5 min-h-[104px] flex flex-col items-center justify-center text-center">
+                <div class="font-serif font-bold text-lg text-xuan-ink">${sittingGua.houseName}</div>
+                <div class="text-[11px] text-xuan-muted">${sittingGua.groupLabel}</div>
+                <div class="text-[11px] text-xuan-muted">坐${sittingGua.name} · 向${facingGuaName}</div>
+              </div>`;
+            return;
+          }
+          const gua = getBaguaByKey(cell.key);
+          const starName = starMap[gua.key];
+          const meta = STAR_META[starName];
+          const isDoorHere = gua.key === doorGua.key;
+          cardsHtml += `
+            <div class="rounded-xl border p-2.5 min-h-[104px] flex flex-col justify-between transition ${meta.cardBorder} ${isDoorHere ? 'ring-2 ring-xuan-jade ring-offset-1' : ''}">
+              <div class="flex items-center justify-between gap-1 text-[11px]">
+                <span class="font-serif font-bold text-xuan-ink">${gua.name}·${gua.direction}</span>
+                ${isDoorHere ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-xuan-jade text-white">大門</span>' : ''}
+              </div>
+              <div class="my-1 text-center">
+                <span class="inline-block px-2 py-0.5 rounded-md text-sm font-bold border ${meta.badgeClass}">${starName}</span>
+              </div>
+              <div class="text-center text-[11px] text-xuan-muted">${meta.rank}</div>
+            </div>`;
+        });
+        dom.eightMansionsGrid.innerHTML = cardsHtml;
+      }
+
+      function renderFlyingStars(sittingGua, facingGua, doorGua, flyingData) {
+        const { currentWang, nextWang } = getPeriodWangStar(state.period);
+        dom.flyingStarSubtitle.textContent =
+          `${PERIOD_LABELS[state.period]} · 坐${sittingGua.name}（${sittingGua.direction}，山星${flyingData.mountainForward ? '順飛' : '逆飛'}）向${facingGua.name}（${facingGua.direction}，向星${flyingData.facingForward ? '順飛' : '逆飛'}）`;
+        dom.wangStarBadge.textContent = `當令旺星：${currentWang} · 進氣星：${nextWang}`;
+
+        let gridHtml = '';
+        const wangMountainPalaces = [];
+        const wangFacingPalaces = [];
+
+        LO_SHU_LAYOUT.forEach((cell) => {
+          const data = flyingData.palaces[cell.key];
+          const isDoorPalace = cell.key === doorGua.key;
+          const isMountainWang = data.mountainStar === currentWang;
+          const isFacingWang = data.facingStar === currentWang;
+
+          if (isMountainWang) wangMountainPalaces.push(`${cell.label}（山${data.mountainStar}）`);
+          if (isFacingWang) wangFacingPalaces.push(`${cell.label}（向${data.facingStar}）`);
+
+          const pStarMeta = FLYING_STAR_NAMES[data.periodStar];
+          const mStarMeta = FLYING_STAR_NAMES[data.mountainStar];
+          const fStarMeta = FLYING_STAR_NAMES[data.facingStar];
+
+          gridHtml += `
+            <div class="rounded-xl border p-2.5 sm:p-3 flex flex-col justify-between min-h-[116px] bg-white/90 transition ${
+              isDoorPalace
+                ? 'border-xuan-jade ring-2 ring-xuan-jade/70 bg-xuan-jadeLight/25'
+                : isFacingWang || isMountainWang
+                  ? 'border-xuan-gold bg-xuan-goldLight/20'
+                  : 'border-xuan-border'
+            }">
+              <div class="flex items-center justify-between gap-1 text-[11px]">
+                <span class="font-serif font-bold text-xuan-ink">${cell.label}·${cell.dir}</span>
+                ${
+                  isDoorPalace
+                    ? '<span class="px-1.5 py-0.5 rounded bg-xuan-jade text-white font-bold text-[10px]">門位</span>'
+                    : `<span class="text-xuan-muted font-mono">洛${cell.loShu}</span>`
+                }
+              </div>
+              <div class="my-1.5 space-y-1">
+                <div class="flex items-center justify-between font-mono font-bold text-lg">
+                  <span title="山星：${mStarMeta.name}（${mStarMeta.element}）" class="${isMountainWang ? 'text-xuan-jade underline' : 'text-xuan-ink'}">${data.mountainStar}</span>
+                  <span title="向星：${fStarMeta.name}（${fStarMeta.element}）" class="${isFacingWang ? 'text-xuan-vermilion underline' : 'text-xuan-ink'}">${data.facingStar}</span>
+                </div>
+                <div class="text-center border-t border-xuan-border/60 pt-1">
+                  <span title="運星：${pStarMeta.name}（${pStarMeta.element}）" class="inline-flex items-center justify-center w-6 h-6 rounded-md text-xs font-bold bg-xuan-soft text-xuan-gold border border-xuan-gold/30">${data.periodStar}</span>
+                  <div class="text-[10px] text-xuan-muted">${isFacingWang && isMountainWang ? '★雙星到' : isFacingWang ? '★向星得令' : isMountainWang ? '★山星得令' : ''}</div>
+                </div>
+              </div>
+            </div>
+          `;
+        });
+        dom.loShuGrid.innerHTML = gridHtml;
+
+        const doorFly = flyingData.palaces[doorGua.key];
+        const doorFMeta = FLYING_STAR_NAMES[doorFly.facingStar];
+        const doorMMeta = FLYING_STAR_NAMES[doorFly.mountainStar];
+
+        dom.flyingStarInsights.innerHTML = `
+          <div>
+            <strong class="font-serif text-xuan-ink">當令旺星分佈（${currentWang}號星）：</strong>
+            向星旺宮：${wangFacingPalaces.length ? wangFacingPalaces.join('、') : '本盤向星未直接落於當令宮'}；
+            山星旺宮：${wangMountainPalaces.length ? wangMountainPalaces.join('、') : '本盤山星未直接落於當令宮'}。
+          </div>
+          <div>
+            <strong class="font-serif text-xuan-jade">門口所在（${doorGua.name}宮）飛星：</strong>
+            向星 ${doorFly.facingStar}（${doorFMeta.name}·${doorFMeta.trait}），山星 ${doorFly.mountainStar}（${doorMMeta.name}·${doorMMeta.trait}）。
+          </div>
+        `;
+      }
+
+      // ===== 命卦、玄空格局、流年飛星 =====
+      const MING_KEY = { 1: 'kan', 2: 'kun', 3: 'zhen', 4: 'xun', 6: 'qian', 7: 'dui', 8: 'gen', 9: 'li' };
+      const LUCKY_BY_GROUP = { east: ['伏位', '生氣'], west: ['天醫', '延年'] };
+      const people = { male: { year: '', early: false }, female: { year: '', early: false } };
+      const annualState = { year: Math.min(2060, Math.max(2020, new Date().getFullYear())) };
+      const ANNUAL_META = {
+        1: { tag: '吉', good: true, note: '文昌、人緣' },
+        2: { tag: '病符', good: false, note: '健康、病患' },
+        3: { tag: '是非', good: false, note: '口舌、官非' },
+        4: { tag: '文昌', good: true, note: '學業、桃花' },
+        5: { tag: '五黃大凶', good: false, note: '災煞、意外' },
+        6: { tag: '吉', good: true, note: '偏財、貴人' },
+        7: { tag: '小凶', good: false, note: '口舌、盜竊' },
+        8: { tag: '吉', good: true, note: '正財、置業' },
+        9: { tag: '大吉', good: true, note: '喜慶、名望' }
+      };
+      const CHIP_GOOD = 'bg-xuan-jadeLight text-xuan-jade border-xuan-jade/30';
+      const CHIP_BAD = 'bg-xuan-vermilionLight text-xuan-vermilion border-xuan-vermilion/30';
+      const CHIP_NEUTRAL = 'bg-xuan-soft text-xuan-muted border-xuan-border';
+
+      function digitRoot(n) {
+        while (n > 9) n = String(n).split('').reduce((sum, c) => sum + Number(c), 0);
+        return n;
+      }
+
+      function calcMingGua(year, isMale, beforeLichun) {
+        const y = beforeLichun ? year - 1 : year;
+        const s = digitRoot(y);
+        let n = y < 2000 ? (isMale ? 11 - s : s + 4) : (isMale ? 9 - s : s + 6);
+        if (n <= 0) n += 9;
+        n = digitRoot(n);
+        if (n === 5) n = isMale ? 2 : 8;
+        return MING_KEY[n];
+      }
+
+      function annualCenterStar(year) {
+        return ((11 - digitRoot(year)) - 1 + 9) % 9 + 1;
+      }
+
+      function annualChart(year) {
+        const orbit = ['center', 'qian', 'dui', 'gen', 'li', 'kan', 'kun', 'zhen', 'xun'];
+        const center = annualCenterStar(year);
+        const chart = {};
+        orbit.forEach((key, idx) => { chart[key] = stepStar(center, idx, true); });
+        return chart;
+      }
+
+      function evaluatePattern(flyingData, sittingKey, facingKey, period) {
+        const s = flyingData.palaces[sittingKey];
+        const f = flyingData.palaces[facingKey];
+        const wangDing = s.mountainStar === period;
+        const wangCai = f.facingStar === period;
+        const shanAtFacing = f.mountainStar === period;
+        const xiangAtSitting = s.facingStar === period;
+        const upsideDown = shanAtFacing && xiangAtSitting;
+        let title = '丁財皆不當旺';
+        if (wangDing && wangCai) title = '旺山旺向';
+        else if (upsideDown) title = '上山下水';
+        else if (wangCai && shanAtFacing) title = '雙星會向';
+        else if (wangDing && xiangAtSitting) title = '雙星會坐';
+        else if (wangCai) title = '向星得令';
+        else if (wangDing) title = '山星得令';
+        else if (shanAtFacing) title = '山星落向';
+        else if (xiangAtSitting) title = '向星落坐';
+        const ding = wangDing ? '旺丁' : (upsideDown ? '傷丁' : '不旺丁');
+        const cai = wangCai ? '旺財' : (upsideDown ? '損財' : '不旺財');
+        return { title, ding, cai, wangDing, wangCai, upsideDown };
+      }
+
+      function renderVerdict(flyingData, sittingKey, facingKey) {
+        const box = document.getElementById('flyingVerdict');
+        if (!flyingData) { box.innerHTML = ''; return; }
+        const r = evaluatePattern(flyingData, sittingKey, facingKey, state.period);
+        const chip = (text, good) => `<span class="px-2 py-0.5 rounded-md text-xs font-bold border ${good ? CHIP_GOOD : CHIP_BAD}">${text}</span>`;
+        const combo = r.upsideDown ? '<span class="px-2 py-0.5 rounded-md text-xs font-bold border ' + CHIP_BAD + '">損財傷丁</span>' : '';
+        box.innerHTML = `
+          <div class="rounded-xl border border-xuan-border bg-white/80 p-3 flex flex-wrap items-center gap-2">
+            <span class="font-serif font-bold text-sm text-xuan-ink">${r.title}</span>
+            ${chip(r.ding, r.wangDing)}${chip(r.cai, r.wangCai)}${combo}
+          </div>`;
+      }
+
+      function personHtml(label, person, sittingGua, doorGua) {
+        const yr = Number(person.year);
+        if (!Number.isInteger(yr) || yr < 1900 || yr > 2100) {
+          return '<p class="text-xs text-xuan-muted">請輸入 1900–2100 的出生年份。</p>';
+        }
+        const key = calcMingGua(yr, label === '男主', person.early);
+        const gua = getBaguaByKey(key);
+        const lucky = LUCKY_BY_GROUP[gua.group];
+        const starMap = EIGHT_MANSIONS_TABLE[key];
+        const match = gua.group === sittingGua.group;
+        let cells = '';
+        LO_SHU_LAYOUT.forEach((cell) => {
+          if (cell.key === 'center') {
+            cells += `<div class="rounded-lg border border-xuan-border bg-xuan-soft min-h-[64px] flex flex-col items-center justify-center text-center">
+              <div class="font-serif font-bold text-base text-xuan-ink">${gua.name}命</div>
+              <div class="text-[10px] text-xuan-muted">${gua.groupLabel.replace('宅', '命')}</div></div>`;
+            return;
+          }
+          const g = getBaguaByKey(cell.key);
+          const star = starMap[cell.key];
+          const hot = lucky.includes(star);
+          const door = cell.key === doorGua.key ? '<span class="ml-1 px-1 rounded bg-xuan-jade text-white text-[9px]">門</span>' : '';
+          cells += `<div class="rounded-lg border min-h-[64px] p-1.5 flex flex-col justify-between ${hot ? 'border-xuan-vermilion bg-xuan-vermilionLight' : 'border-xuan-border bg-white/80'}">
+            <div class="text-[10px] ${hot ? 'text-xuan-vermilion' : 'text-xuan-muted'}">${g.name}·${g.direction}${door}</div>
+            <div class="text-center text-sm ${hot ? 'font-bold text-xuan-vermilion' : 'text-xuan-muted'}">${hot ? '★' : ''}${star}</div></div>`;
+        });
+        const matchChip = match ? CHIP_GOOD : CHIP_BAD;
+        return `
+          <div class="space-y-2">
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <span class="font-serif font-bold text-sm text-xuan-ink">${label} ${yr}年 · ${gua.name}命（${gua.groupLabel.replace('宅', '命')}）</span>
+              <span class="px-2 py-0.5 rounded-md font-bold border ${matchChip}">${match ? '宅命相配' : '宅命不配'}（${sittingGua.houseName}）</span>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5">${cells}</div>
+            <p class="text-[11px] text-xuan-muted">紅色★：${lucky.join('、')}。綠「門」為大門所在方位。</p>
+          </div>`;
+      }
+
+      function renderPersonal(sittingGua, doorGua) {
+        document.getElementById('malePanel').innerHTML = personHtml('男主', people.male, sittingGua, doorGua);
+        document.getElementById('femalePanel').innerHTML = personHtml('女主', people.female, sittingGua, doorGua);
+      }
+
+      function renderAnnual(flyingData, sittingKey, facingKey, doorGua) {
+        const chart = annualChart(annualState.year);
+        let cells = '';
+        const warns = [];
+        LO_SHU_LAYOUT.forEach((cell) => {
+          const star = chart[cell.key];
+          const meta = ANNUAL_META[star];
+          const roles = [];
+          if (cell.key === facingKey) roles.push('向首/大門');
+          if (cell.key === sittingKey) roles.push('坐山');
+          const base = flyingData ? flyingData.palaces[cell.key] : null;
+          if (!meta.good && (star === 5 || star === 2 || star === 3)) {
+            warns.push({ star, cell, roles });
+          }
+          cells += `<div class="rounded-xl border p-2 min-h-[96px] flex flex-col justify-between ${star === 5 ? 'border-xuan-vermilion bg-xuan-vermilionLight' : 'border-xuan-border bg-white/80'}">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="font-serif font-bold text-xuan-ink">${cell.label}·${cell.dir}</span>
+              <span class="text-[10px] text-xuan-jade font-bold">${roles.join(' ')}</span>
+            </div>
+            <div class="text-center">
+              <span class="font-mono font-bold text-xl ${meta.good ? 'text-xuan-ink' : 'text-xuan-vermilion'}">${star}</span>
+              <span class="ml-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold border ${meta.good ? CHIP_GOOD : CHIP_BAD}">${meta.tag}</span>
+            </div>
+            <div class="text-center text-[10px] text-xuan-muted">${base ? `山${base.mountainStar} 向${base.facingStar}` : ''}</div>
+          </div>`;
+        });
+        document.getElementById('annualGrid').innerHTML = cells;
+        const names = { 5: '五黃', 2: '二黑', 3: '三碧' };
+        document.getElementById('annualInsights').innerHTML = warns.map(({ star, cell, roles }) => `
+          <div class="rounded-lg border px-3 py-2 ${star === 5 ? CHIP_BAD : CHIP_NEUTRAL}">
+            ${annualState.year}年${names[star]}（${ANNUAL_META[star].note}）飛臨${cell.label}（${cell.dir}）${roles.length ? '，與' + roles.join('、') + '重疊，宜加留意' : ''}。
+          </div>`).join('');
+      }
+
+      function bindExtra() {
+        const sel = document.getElementById('annualYear');
+        let opts = '';
+        for (let y = 2020; y <= 2060; y++) opts += `<option value="${y}"${y === annualState.year ? ' selected' : ''}>${y}</option>`;
+        sel.innerHTML = opts;
+        sel.value = String(annualState.year);
+        sel.addEventListener('change', (e) => { annualState.year = Number(e.target.value) || annualState.year; queueRender(); });
+        [['male', 'maleYear', 'maleEarly'], ['female', 'femaleYear', 'femaleEarly']].forEach(([who, yearId, earlyId]) => {
+          const yearEl = document.getElementById(yearId);
+          const handler = (e) => { people[who].year = e.target.value; queueRender(); };
+          yearEl.addEventListener('input', handler);
+          yearEl.addEventListener('change', handler);
+          document.getElementById(earlyId).addEventListener('change', (e) => { people[who].early = !!e.target.checked; queueRender(); });
+        });
+      }
+
+      // ===== 第七區：平面圖疊加 =====
+      const fp = { url: null, nw: 0, nh: 0, fit: 1, x: 0, y: 0, zoom: 1, rot: 0, opacity: 60, gridSize: 90, gx: 0, gy: 0, cx: 0, cy: 0, shape: 'sector', target: 'img', mode: 'bazhai', ctx: null };
+      const fpEl = (id) => document.getElementById(id);
+      const clampNum = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+      const FP_TINT = { good: 'rgba(31,110,90,0.32)', bad: 'rgba(185,43,39,0.32)', neutral: 'rgba(154,107,31,0.32)', plain: 'rgba(255,255,255,0.25)' };
+
+      function fpCellInfo(cell) {
+        const c = fp.ctx;
+        if (!c) return { main: '', sub: '', tint: 'plain' };
+        if (fp.mode === 'bazhai') {
+          if (cell.key === 'center') return { main: c.sittingGua.houseName, sub: c.sittingGua.groupLabel, tint: 'plain' };
+          const star = EIGHT_MANSIONS_TABLE[c.sittingGua.key][cell.key];
+          const meta = STAR_META[star];
+          const tint = meta.type === 'auspicious' ? 'good' : meta.type === 'neutral' ? 'neutral' : 'bad';
+          return { main: star, sub: meta.rank, tint };
+        }
+        if (fp.mode === 'annual') {
+          const star = c.annual[cell.key];
+          const meta = ANNUAL_META[star];
+          return { main: String(star), sub: meta.tag, tint: meta.good ? 'good' : 'bad' };
+        }
+        if (!c.flyingData) return { main: '—', sub: '向首未在下卦範圍', tint: 'plain' };
+        const d = c.flyingData.palaces[cell.key];
+        const wang = d.mountainStar === state.period || d.facingStar === state.period;
+        return { main: `${d.mountainStar} · ${d.facingStar}`, sub: `山 · 向（運${d.periodStar}）`, tint: wang ? 'neutral' : 'plain' };
+      }
+
+      function fpRenderCells() {
+        let html = '';
+        LO_SHU_LAYOUT.forEach((cell) => {
+          const info = fpCellInfo(cell);
+          html += `<div style="background:${FP_TINT[info.tint]};border:1px solid rgba(30,27,24,0.45);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1.25;">
+            <div style="font-size:0.8em;opacity:0.85;">${cell.label}·${cell.dir}</div>
+            <div style="font-size:1.7em;font-weight:700;">${info.main}</div>
+            <div style="font-size:0.8em;">${info.sub}</div></div>`;
+        });
+        fpEl('fpGrid').innerHTML = html;
+      }
+
+      function fpApply() {
+        const vp = fpEl('fpViewport').getBoundingClientRect();
+        const img = fpEl('fpImg');
+        if (fp.url) {
+          img.style.width = fp.nw + 'px';
+          img.style.height = fp.nh + 'px';
+          img.style.left = '50%';
+          img.style.top = '50%';
+          img.style.transform = `translate(-50%,-50%) translate(${fp.x}px,${fp.y}px) rotate(${fp.rot}deg) scale(${fp.fit * fp.zoom})`;
+        }
+        const grid = fpEl('fpGrid');
+        const side = Math.max(60, Math.min(vp.width, vp.height) * fp.gridSize / 100);
+        grid.style.width = side + 'px';
+        grid.style.height = side + 'px';
+        grid.style.left = ((vp.width - side) / 2 + fp.gx) + 'px';
+        grid.style.top = ((vp.height - side) / 2 + fp.gy) + 'px';
+        grid.style.fontSize = (side / 26) + 'px';
+        grid.style.opacity = String(fp.opacity / 100);
+        grid.style.display = fp.shape === 'sector' ? 'none' : 'grid';
+        const sector = fpEl('fpSector');
+        if (fp.shape === 'grid') { sector.style.display = 'none'; } else { sector.style.display = 'block'; fpRenderSector(vp.width, vp.height); }
+        fpEl('fpZoomLabel').textContent = Math.round(fp.zoom * 100) + '%';
+        fpEl('fpRotLabel').textContent = fp.rot + '°';
+        fpEl('fpOpacityLabel').textContent = fp.opacity + '%';
+        fpEl('fpGridSizeLabel').textContent = fp.gridSize + '%';
+        fpEl('fpZoom').value = Math.round(fp.zoom * 100);
+        fpEl('fpRot').value = fp.rot;
+      }
+
+      function fpSetZoom(z) { fp.zoom = clampNum(z, 0.1, 8); fpApply(); }
+      function fpSetRot(r) { fp.rot = ((Math.round(r) % 360) + 360) % 360; fpApply(); }
+
+      function fpSetTarget(t) {
+        fp.target = t;
+        const on = 'px-1 py-1.5 rounded-lg font-semibold bg-xuan-ink text-white cursor-pointer';
+        const off = 'px-1 py-1.5 rounded-lg font-semibold bg-white border border-xuan-border text-xuan-muted cursor-pointer';
+        fpEl('fpTargetImg').className = t === 'img' ? on : off;
+        fpEl('fpTargetCenter').className = t === 'center' ? on : off;
+        fpEl('fpTargetGrid').className = t === 'grid' ? on : off;
+      }
+
+      function fpRenderSector(w, h) {
+        const svg = fpEl('fpSector');
+        const cx = w / 2 + fp.cx;
+        const cy = h / 2 + fp.cy;
+        const R = Math.max(40, Math.min(w, h) * fp.gridSize / 200);
+        const pt = (bearing, r) => {
+          const th = ((bearing - 180) * Math.PI) / 180;
+          return [cx + r * Math.sin(th), cy - r * Math.cos(th)];
+        };
+        const f = (n) => n.toFixed(1);
+        let wedges = '';
+        let lines = '';
+        let labels = '';
+        BAGUA_LIST.forEach((gua) => {
+          const cell = LO_SHU_LAYOUT.find((c) => c.key === gua.key);
+          const info = fpCellInfo(cell);
+          const [x1, y1] = pt(gua.centerDeg - 22.5, R);
+          const [x2, y2] = pt(gua.centerDeg + 22.5, R);
+          wedges += `<path d="M${f(cx)},${f(cy)} L${f(x1)},${f(y1)} A${f(R)},${f(R)} 0 0 1 ${f(x2)},${f(y2)} Z" fill="${FP_TINT[info.tint]}" />`;
+          const [lx, ly] = pt(gua.centerDeg - 22.5, R * 1.12);
+          lines += `<line x1="${f(cx)}" y1="${f(cy)}" x2="${f(lx)}" y2="${f(ly)}" stroke="#1E1B18" stroke-width="2" />`;
+          const [tx, ty] = pt(gua.centerDeg, R * 0.66);
+          const s = R / 8;
+          labels += `<text x="${f(tx)}" y="${f(ty)}" text-anchor="middle" font-family="'Noto Serif TC', serif" fill="#1E1B18" stroke="#fff" stroke-width="${f(s / 6)}" paint-order="stroke">
+            <tspan x="${f(tx)}" dy="${f(-s * 0.9)}" font-size="${f(s * 0.7)}">${cell.label}·${cell.dir}</tspan>
+            <tspan x="${f(tx)}" dy="${f(s * 1.2)}" font-size="${f(s * 1.2)}" font-weight="700">${info.main}</tspan>
+            <tspan x="${f(tx)}" dy="${f(s * 0.95)}" font-size="${f(s * 0.7)}">${info.sub}</tspan></text>`;
+        });
+        const center = fpCellInfo(LO_SHU_LAYOUT.find((c) => c.key === 'center'));
+        const fs = Math.max(10, Math.min(16, R / 12));
+        const centerText = `中宮 ${center.main}`;
+        const pillW = centerText.length * fs * 0.95 + 14;
+        const pillY = Math.max(12, R * 0.14);
+        const dot = `<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(R)}" fill="none" stroke="#1E1B18" stroke-width="1.5" />
+          <line x1="${f(cx - 14)}" y1="${f(cy)}" x2="${f(cx + 14)}" y2="${f(cy)}" stroke="#B92B27" stroke-width="2" />
+          <line x1="${f(cx)}" y1="${f(cy - 14)}" x2="${f(cx)}" y2="${f(cy + 14)}" stroke="#B92B27" stroke-width="2" />
+          <circle cx="${f(cx)}" cy="${f(cy)}" r="6" fill="#B92B27" stroke="#fff" stroke-width="2" />
+          <rect x="${f(cx - pillW / 2)}" y="${f(cy + pillY)}" width="${f(pillW)}" height="${f(fs + 8)}" rx="${f((fs + 8) / 2)}" fill="rgba(255,255,255,0.88)" stroke="#B92B27" stroke-width="1" />
+          <text x="${f(cx)}" y="${f(cy + pillY + fs + 1)}" text-anchor="middle" font-size="${f(fs)}" font-weight="700" fill="#B92B27">${centerText}</text>`;
+        svg.innerHTML = `<g opacity="${fp.opacity / 100}">${wedges}</g><g>${lines}</g><g opacity="${Math.max(fp.opacity / 100, 0.4)}">${labels}</g>${dot}`;
+      }
+
+      function fpResetView() {
+        const vp = fpEl('fpViewport').getBoundingClientRect();
+        fp.fit = fp.nw && fp.nh ? Math.min(vp.width / fp.nw, vp.height / fp.nh) * 0.95 : 1;
+        fp.x = 0; fp.y = 0; fp.zoom = 1; fp.rot = 0; fp.gx = 0; fp.gy = 0; fp.cx = 0; fp.cy = 0;
+        fpApply();
+      }
+
+      function fpLoadFile(file, syncToPoster = false) {
+        if (!file) return;
+        if (fp.url) URL.revokeObjectURL(fp.url);
+        const url = URL.createObjectURL(file);
+        const img = fpEl('fpImg');
+        img.onload = () => {
+          fp.url = url;
+          fp.nw = img.naturalWidth;
+          fp.nh = img.naturalHeight;
+          img.classList.remove('hidden');
+          fpEl('fpEmpty').classList.add('hidden');
+          fpResetView();
+          if (syncToPoster || !poster.imgEl) {
+            poster.imgEl = img;
+            poster.imgX = 0;
+            poster.imgY = 0;
+            renderPosterCanvas();
+            if (syncToPoster) showToast('已載入平面圖至第八區海報！');
+          }
+        };
+        img.onerror = () => showToast('無法讀取此圖片，請改用 JPG、PNG 或 WebP。');
+        img.src = url;
+      }
+
+      function fpClear() {
+        if (fp.url) URL.revokeObjectURL(fp.url);
+        fp.url = null; fp.nw = 0; fp.nh = 0;
+        const img = fpEl('fpImg');
+        if (poster.imgEl === img) {
+          poster.imgEl = null;
+          renderPosterCanvas();
+        }
+        img.removeAttribute('src');
+        img.classList.add('hidden');
+        fpEl('fpEmpty').classList.remove('hidden');
+        fpResetView();
+      }
+
+      function bindFloor() {
+        const vp = fpEl('fpViewport');
+        const pointers = new Map();
+        let pinch = null;
+        function setCenterFromPointer(px, py) {
+          const r = vp.getBoundingClientRect();
+          fp.cx = px - (r.left || 0) - r.width / 2;
+          fp.cy = py - (r.top || 0) - r.height / 2;
+          fpApply();
+        }
+        vp.addEventListener('pointerdown', (e) => {
+          if (vp.setPointerCapture) vp.setPointerCapture(e.pointerId);
+          pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (pointers.size === 2) {
+            const [a, b] = [...pointers.values()];
+            pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, zoom: fp.zoom };
+          }
+          vp.style.cursor = 'grabbing';
+          if (pointers.size === 1 && fp.target === 'center') setCenterFromPointer(e.clientX, e.clientY);
+        });
+        vp.addEventListener('pointermove', (e) => {
+          const prev = pointers.get(e.pointerId);
+          if (!prev) return;
+          const cur = { x: e.clientX, y: e.clientY };
+          pointers.set(e.pointerId, cur);
+          if (pointers.size >= 2 && pinch) {
+            const [a, b] = [...pointers.values()];
+            fpSetZoom(pinch.zoom * (Math.hypot(a.x - b.x, a.y - b.y) / pinch.dist));
+          } else if (pointers.size === 1) {
+            const dx = cur.x - prev.x;
+            const dy = cur.y - prev.y;
+            if (fp.target === 'img') { fp.x += dx; fp.y += dy; }
+            else if (fp.target === 'center') { setCenterFromPointer(cur.x, cur.y); }
+            else { fp.gx += dx; fp.gy += dy; }
+            fpApply();
+          }
+        });
+        const endPointer = (e) => {
+          pointers.delete(e.pointerId);
+          if (pointers.size < 2) pinch = null;
+          if (pointers.size === 0) vp.style.cursor = 'grab';
+        };
+        vp.addEventListener('pointerup', endPointer);
+        vp.addEventListener('pointercancel', endPointer);
+        vp.addEventListener('wheel', (e) => {
+          if (e.preventDefault) e.preventDefault();
+          fpSetZoom(fp.zoom * Math.exp(-e.deltaY * 0.0015));
+        }, { passive: false });
+
+        fpEl('fpFile').addEventListener('change', (e) => fpLoadFile(e.target.files && e.target.files[0], false));
+        fpEl('fpMode').addEventListener('change', (e) => { fp.mode = e.target.value; fpRenderCells(); fpApply(); });
+        fpEl('fpTargetImg').addEventListener('click', () => fpSetTarget('img'));
+        fpEl('fpTargetGrid').addEventListener('click', () => fpSetTarget('grid'));
+        fpEl('fpTargetCenter').addEventListener('click', () => fpSetTarget('center'));
+        fpEl('fpShape').addEventListener('change', (e) => { fp.shape = e.target.value; fpApply(); });
+        fpEl('fpZoom').addEventListener('input', (e) => fpSetZoom(Number(e.target.value) / 100));
+        fpEl('fpZoomIn').addEventListener('click', () => fpSetZoom(fp.zoom * 1.15));
+        fpEl('fpZoomOut').addEventListener('click', () => fpSetZoom(fp.zoom / 1.15));
+        fpEl('fpRot').addEventListener('input', (e) => fpSetRot(Number(e.target.value)));
+        document.querySelectorAll('.fp-rot').forEach((btn) => btn.addEventListener('click', () => fpSetRot(fp.rot + Number(btn.dataset.rot))));
+        fpEl('fpOpacity').addEventListener('input', (e) => { fp.opacity = clampNum(Number(e.target.value), 0, 100); fpApply(); });
+        fpEl('fpGridSize').addEventListener('input', (e) => { fp.gridSize = clampNum(Number(e.target.value), 20, 150); fpApply(); });
+        fpEl('fpReset').addEventListener('click', fpResetView);
+        fpEl('fpClear').addEventListener('click', fpClear);
+        fpEl('fpSendToPosterBtn').addEventListener('click', () => {
+          syncFromSection7ToPoster();
+          const sec = document.getElementById('sectionPoster');
+          if (sec) sec.scrollIntoView({ behavior: 'smooth' });
+        });
+        window.addEventListener('resize', () => { if (fp.url) fpResetView(); else fpApply(); });
+        fpApply();
+      }
+
+      // =========================================================================
+      // 第八區：通用風水玄空飛星平面圖生成器（1200×1680 高解析 Canvas）
+      // =========================================================================
+      const STEMS = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'];
+      const BRANCHES = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
+
+      function getGanZhi(year) {
+        const stem = STEMS[((year - 4) % 10 + 10) % 10];
+        const branchIdx = ((year - 4) % 12 + 12) % 12;
+        const branch = BRANCHES[branchIdx];
+        return { stem, branch, branchIdx, full: stem + branch };
+      }
+
+      // 流年神煞推算（太歲、歲破、三煞、五黃）
+      function getAnnualSha(year) {
+        const { branch, branchIdx } = getGanZhi(year);
+        const branchPalace = ['kan', 'gen', 'gen', 'zhen', 'xun', 'xun', 'li', 'kun', 'kun', 'dui', 'qian', 'qian'];
+        const taisui = branchPalace[branchIdx];
+        const suipo = branchPalace[(branchIdx + 6) % 12];
+        // 三煞：申子辰(idx%4===0)→南離, 巳酉丑(idx%4===1)→東震, 寅午戌(idx%4===2)→北坎, 亥卯未(idx%4===3)→西兌
+        const sanshaByMod = ['li', 'zhen', 'kan', 'dui'];
+        const sansha = sanshaByMod[branchIdx % 4];
+
+        const aChart = annualChart(year);
+        let wuhuang = 'center';
+        for (const [k, v] of Object.entries(aChart)) {
+          if (v === 5) { wuhuang = k; break; }
+        }
+        return { taisui, suipo, sansha, wuhuang, branch };
+      }
+
+      // 八種九宮排布方位矩陣（四正＋四隅置於上方中間格，由左上至右下 9 格，外圍嚴格按順時針八方排列）
+      const ORIENTATION_GRIDS = {
+        'south-top': ['xun', 'li', 'kun', 'zhen', 'center', 'dui', 'gen', 'kan', 'qian'],
+        'north-top': ['qian', 'kan', 'gen', 'dui', 'center', 'zhen', 'kun', 'li', 'xun'],
+        'east-top':  ['gen', 'zhen', 'xun', 'kan', 'center', 'li', 'qian', 'dui', 'kun'],
+        'west-top':  ['kun', 'dui', 'qian', 'li', 'center', 'kan', 'xun', 'zhen', 'gen'],
+        'ne-top':    ['kan', 'gen', 'zhen', 'qian', 'center', 'xun', 'dui', 'kun', 'li'],
+        'se-top':    ['zhen', 'xun', 'li', 'gen', 'center', 'kun', 'kan', 'qian', 'dui'],
+        'sw-top':    ['li', 'kun', 'dui', 'xun', 'center', 'qian', 'zhen', 'gen', 'kan'],
+        'nw-top':    ['dui', 'qian', 'kan', 'kun', 'center', 'gen', 'li', 'xun', 'zhen']
+      };
+
+      // 各排布方向下「正北 N」的基準旋轉角（0° = 指向上方，順時針遞增）
+      const ORIENTATION_NORTH_DEG = {
+        'south-top': 180,
+        'north-top': 0,
+        'east-top': 270,
+        'west-top': 90,
+        'ne-top': 315,
+        'se-top': 225,
+        'sw-top': 135,
+        'nw-top': 45
+      };
+
+      // 各排布方向對應的四邊方位標示
+      const ORIENTATION_EDGES = {
+        'south-top': { top: '正南・離', bottom: '正北・坎', left: '正東・震', right: '正西・兌' },
+        'north-top': { top: '正北・坎', bottom: '正南・離', left: '正西・兌', right: '正東・震' },
+        'east-top':  { top: '正東・震', bottom: '正西・兌', left: '正北・坎', right: '正南・離' },
+        'west-top':  { top: '正西・兌', bottom: '正東・震', left: '正南・離', right: '正北・坎' },
+        'ne-top':    { top: '東北・艮', bottom: '西南・坤', left: '西北・乾', right: '東南・巽' },
+        'se-top':    { top: '東南・巽', bottom: '西北・乾', left: '東北・艮', right: '西南・坤' },
+        'sw-top':    { top: '西南・坤', bottom: '東北・艮', left: '東南・巽', right: '西北・乾' },
+        'nw-top':    { top: '西北・乾', bottom: '東南・巽', left: '西南・坤', right: '東北・艮' }
+      };
+
+      const PALACE_DIR_NAME = {
+        qian: '西北・乾', kan: '正北・坎', gen: '東北・艮',
+        dui: '正西・兌', center: '中宮', zhen: '正東・震',
+        kun: '西南・坤', li: '正南・離', xun: '東南・巽'
+      };
+
+      const PALACE_SHORT_DIR = {
+        qian: '西北', kan: '正北', gen: '東北',
+        dui: '正西', center: '中宮', zhen: '正東',
+        kun: '西南', li: '正南', xun: '東南'
+      };
+
+      const ALL_NINE_EDITOR_ORDER = ['center', 'kan', 'gen', 'zhen', 'xun', 'li', 'kun', 'dui', 'qian'];
+
+      // 通用海報生成器狀態（完全無特定屋苑或固定門窗硬編碼）
+      const poster = {
+        unitName: '',
+        subNote: '',
+        contentMode: 'combined', // 'combined' | 'xuankong' | 'bazhai'
+        orientation: 'south-top',
+        compassTilt: 0,
+        showEdgeDirs: true,
+        ignoreLimit: true,
+        dragTarget: 'img',       // 'img' | 'grid'
+        imgEl: null,
+        imgZoom: 1,
+        imgRot: 0,
+        imgX: 0,
+        imgY: 0,
+        imgAlpha: 0.85,
+        cardAlpha: 0.85,
+        gridW: 0.84,
+        gridH: 0.64,
+        gridXOffset: 0,          // -15 to 15 (%)
+        gridYOffset: 0,          // -12 to 12 (%)
+        custom: {},              // { [key]: { room, rating, advice } }
+        lastCtx: null
+      };
+
+      const BADGE_COLORS = {
+        '大吉': '#2E7D52',
+        '吉': '#2E7D52',
+        '半吉半凶': '#C4933F',
+        '偏凶': '#D96B27',
+        '凶': '#D96B27',
+        '大凶': '#A92B24'
+      };
+
+      /**
+       * 通用玄空／八宅／流年星情評級與建議引擎（絕不預設任何房間類型）
+       */
+      function synthesizePalaceAnalysis(key, mode, fly, annualStar, sha, sittingGua) {
+        const pWang = getPeriodWangStar(state.period);
+        const m = fly ? fly.mountainStar : 0;
+        const f = fly ? fly.facingStar : 0;
+        const a = annualStar;
+        const isSansha = sha.sansha === key;
+        const isSuipo = sha.suipo === key;
+        const isTaisui = sha.taisui === key;
+
+        // 模式 A：純玄空本命盤
+        if (mode === 'xuankong') {
+          if (!fly) {
+            return { level: '半吉半凶', tagSuffix: '兼向未排', advice: '超出下卦範圍，可勾選以本山正卦排盤參考。' };
+          }
+          const hasWang = m === pWang.currentWang || f === pWang.currentWang;
+          const hasNext = m === pWang.nextWang || f === pWang.nextWang;
+          const pair = (x, y) => (m === x && f === y) || (m === y && f === x);
+
+          if (pair(2, 5)) return { level: '大凶', tagSuffix: '二五交加', advice: '忌動土與紅黃雜物，靜置銅葫蘆或圓潤金屬洩土化煞。' };
+          if (pair(5, 7)) return { level: '大凶', tagSuffix: '紫黃毒藥', advice: '宜靜不宜動，以圓潤靜態金屬化煞，忌紅黃燥色。' };
+          if (m === pWang.currentWang && f === pWang.currentWang) return { level: '大吉', tagSuffix: '雙星到會', advice: '丁財兩旺之核心吉位，保持光猛整潔以納旺氣。' };
+          if (hasWang && (hasNext || m === 6 || f === 6 || m === 8 || f === 8 || m === 1 || f === 1)) {
+            return { level: '大吉', tagSuffix: '當令旺位', advice: '當令旺星得助，保持開揚明亮，利事業財運與貴人。' };
+          }
+          if (hasWang) return { level: '吉', tagSuffix: '得令旺星', advice: '當令吉星飛臨，保持整潔通爽，避免重物壓迫。' };
+          if (pair(6, 7)) return { level: '偏凶', tagSuffix: '交劍煞', advice: '防口舌是非與金屬微傷，宜用深藍或黑色水元素調和。' };
+          if (pair(3, 7)) return { level: '偏凶', tagSuffix: '穿心煞', advice: '防是非爭拗與財物耗損，宜靜態水色或柔和暖色平衡。' };
+          if (pair(2, 3)) return { level: '偏凶', tagSuffix: '鬥牛煞', advice: '防固執口角與情緒煩躁，可添柔和暖色燈光洩木氣。' };
+          if (m === 5 || f === 5) return { level: '凶', tagSuffix: '五黃煞位', advice: '宜靜忌動土，擺放白色或圓潤金屬飾品洩去土煞。' };
+          if (hasNext) return { level: '吉', tagSuffix: '進氣吉位', advice: '未來進氣之方，保持明亮流通，利人緣與長遠發展。' };
+          return { level: '半吉半凶', tagSuffix: '平穩氣場', advice: '星情平和，保持空間整潔乾爽、動線流暢即可。' };
+        }
+
+        // 模式 B：八宅遊年＋流年
+        if (mode === 'bazhai') {
+          if (key === 'center') {
+            if (a === 5) return { level: '大凶', tagSuffix: '五黃入中', advice: '中宮忌動土與堆塞，保持留白通爽，放圓潤銅器洩土。' };
+            if (a === 9 || a === 1 || a === 8) return { level: '吉', tagSuffix: '吉星入中', advice: '中宮氣場順暢，保持開闊明亮以利全屋氣流循環。' };
+            return { level: '半吉半凶', tagSuffix: '宅心中樞', advice: '保持中央開揚整潔，避免雜物阻隔氣場流通。' };
+          }
+          const bzStar = EIGHT_MANSIONS_TABLE[sittingGua.key][key];
+          const bzMeta = STAR_META[bzStar];
+          if (a === 5) return { level: '大凶', tagSuffix: '五黃臨位', advice: '嚴禁動土與紅黃擺設，靜置銅葫蘆或金屬化煞。' };
+          if (a === 2 && (bzMeta.type === 'inauspicious' || isSansha)) {
+            return { level: '大凶', tagSuffix: '病符疊煞', advice: '留意健康疲勞與忌動土，以圓潤金屬洩土保持乾爽。' };
+          }
+          if (bzMeta.type === 'auspicious' && (a === 9 || a === 1 || a === 8 || a === 6 || a === 4)) {
+            return { level: '大吉', tagSuffix: `${bzStar}得旺`, advice: '八宅吉方會合流年吉星，保持光猛整潔以催旺納氣。' };
+          }
+          if (bzMeta.type === 'auspicious' && (a === 2 || a === 3 || a === 7)) {
+            return { level: '半吉半凶', tagSuffix: '吉方見煞', advice: '八宅本吉惟流年帶煞，宜靜守整潔並略作五行調和。' };
+          }
+          if (bzMeta.type === 'inauspicious' && (a === 3 || a === 7 || isSuipo || isSansha)) {
+            return { level: '凶', tagSuffix: `${bzStar}見煞`, advice: '忌動土與雜亂，保持安靜乾爽並以五行通關化解。' };
+          }
+          if (bzMeta.type === 'inauspicious') {
+            return { level: '偏凶', tagSuffix: `${bzStar}宜靜`, advice: '八宅凶方宜靜不宜動，保持整潔光亮可減輕負面影響。' };
+          }
+          return { level: '吉', tagSuffix: `${bzStar}平穩`, advice: '氣場平穩安定，保持整齊通風即可。' };
+        }
+
+        // 模式 C（預設）：玄空＋流年綜合
+        const stars = [m, f, a].filter(Boolean);
+        const has = (n) => stars.includes(n);
+        const hasPair = (x, y) =>
+          (m === x && f === y) || (m === y && f === x) ||
+          (m === x && a === y) || (m === y && a === x) ||
+          (f === x && a === y) || (f === y && a === x);
+
+        if ((a === 5 && (m === 2 || f === 2)) || (a === 2 && (m === 5 || f === 5)) || (a === 5 && (m === 5 || f === 5))) {
+          return { level: '大凶', tagSuffix: isSansha ? '二五疊三煞' : '二五交加', advice: '嚴禁動土忌紅黃植物，靜置銅葫蘆或六帝錢強金洩土。' };
+        }
+        if (a === 5) {
+          return { level: '大凶', tagSuffix: isTaisui ? '五黃疊太歲' : '五黃大煞', advice: '全年忌動土與紅黃擺設，擺放圓潤銅器或白灰金屬化煞。' };
+        }
+        if ((m === 5 && f === 7) || (m === 7 && f === 5)) {
+          return { level: (isSansha || a === 2 || a === 3) ? '大凶' : '凶', tagSuffix: isSansha ? '毒藥疊三煞' : '紫黃毒藥', advice: '忌動土與紅黃雜物，以圓潤靜態金屬或銅葫蘆洩土化煞。' };
+        }
+        if (a === 9 && (m === 9 || f === 9)) {
+          return { level: has(7) ? '半吉半凶' : '大吉', tagSuffix: has(7) ? '雙九防燥' : '雙九當旺', advice: has(7) ? '喜慶兼見火金相戰，保持開闊留白並以米黃陶瓷緩衝。' : '九紫當令倍旺，保持明亮開揚，利喜慶名望與貴人。' };
+        }
+        if (hasPair(1, 9) || (a === 1 && has(6)) || (a === 9 && has(8)) || (a === 8 && has(6))) {
+          return { level: '大吉', tagSuffix: '吉星匯聚', advice: '旺財貴人與生氣相助，保持光猛整潔，宜白銀金屬或清雅水養花。' };
+        }
+        if (a === 9 || a === 1 || a === 8) {
+          return { level: '吉', tagSuffix: '流年旺位', advice: '吉星飛臨納氣佳，保持明亮通爽，避免堆放雜物壓迫。' };
+        }
+        if (hasPair(6, 7)) {
+          return { level: '偏凶', tagSuffix: '交劍煞', advice: '防口舌是非與金屬微傷，宜配深藍或黑色水色洩金調和。' };
+        }
+        if (hasPair(3, 7)) {
+          return { level: '偏凶', tagSuffix: '穿心煞', advice: '防口舌是非與耗損，宜保持整潔並以柔和暖色或水色平衡。' };
+        }
+        if (a === 3 || (isSuipo && has(3))) {
+          return { level: isSuipo ? '凶' : '偏凶', tagSuffix: isSuipo ? '是非歲破' : '是非口舌', advice: '忌動土防爭執，保持乾爽整潔，可添柔和暖色燈光洩木氣。' };
+        }
+        if (a === 2) {
+          return { level: isSansha ? '大凶' : '偏凶', tagSuffix: isSansha ? '病符三煞' : '病符宜靜', advice: '留意健康疲勞，忌紅黃燥色，擺放圓潤金屬或銅葫蘆洩土。' };
+        }
+        if (a === 7) {
+          return { level: '偏凶', tagSuffix: '破軍口舌', advice: '防言語摩擦與小損耗，宜用深藍或淺灰色調保持靜態。' };
+        }
+        if (a === 6 && isTaisui) {
+          return { level: '偏凶', tagSuffix: '太歲臨位', advice: '全年忌動土拆改，保持整齊俐落，色調宜選白色或銀灰。' };
+        }
+        if (a === 4) {
+          return { level: has(5) ? '半吉半凶' : '吉', tagSuffix: has(5) ? '木土相制' : '文昌人緣', advice: has(5) ? '清空通透忌大型盆栽，放小件圓潤銀白金屬調和。' : '利學習進修與人緣，保持明亮整齊，適合靜態文書活動。' };
+        }
+        return { level: '半吉半凶', tagSuffix: '平穩過渡', advice: '保持空間通風整潔，依日常起居平穩使用即可。' };
+      }
+
+      /**
+       * 合併同宮位神煞，生成動態頁尾禁動土提示
+       */
+      function formatAnnualForbiddenFooter(year, sha) {
+        const gz = getGanZhi(year);
+        const byPalace = new Map();
+        const add = (palaceKey, label) => {
+          if (!byPalace.has(palaceKey)) byPalace.set(palaceKey, []);
+          byPalace.get(palaceKey).push(label);
+        };
+        add(sha.wuhuang, '五黃');
+        add(sha.taisui, '太歲');
+        add(sha.suipo, '歲破');
+        add(sha.sansha, '三煞');
+
+        const parts = [];
+        for (const [k, labels] of byPalace.entries()) {
+          parts.push(`${PALACE_SHORT_DIR[k]}（${labels.join('・')}）`);
+        }
+        return `${year} ${gz.full}年禁動土參考：${parts.join('・')}`;
+      }
+
+      /**
+       * 建立 9 宮可選自訂編輯器 UI（全部留空為預設）
+       */
+      function buildPalaceEditorUI() {
+        const container = document.getElementById('posterPalaceEditorList');
+        container.innerHTML = '';
+
+        ALL_NINE_EDITOR_ORDER.forEach((key) => {
+          const cur = poster.custom[key] || { room: '', rating: 'auto', advice: '' };
+          const wrap = document.createElement('div');
+          wrap.className = 'rounded-lg border border-xuan-border bg-xuan-soft/45 p-2.5 space-y-1.5';
+          wrap.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <span class="font-serif font-bold text-xs text-xuan-navy">${PALACE_DIR_NAME[key]}</span>
+              <div class="flex items-center gap-1.5">
+                <input type="text" data-key="${key}" data-field="room" value="${cur.room || ''}" placeholder="空間名稱（選填，如客廳／睡房）"
+                  class="w-44 px-2 py-0.5 rounded border border-xuan-border bg-white text-[11px]" />
+                <select data-key="${key}" data-field="rating" class="px-1.5 py-0.5 rounded border border-xuan-border bg-white text-[11px] cursor-pointer">
+                  <option value="auto"${!cur.rating || cur.rating === 'auto' ? ' selected' : ''}>評級：自動</option>
+                  <option value="大吉"${cur.rating === '大吉' ? ' selected' : ''}>大吉</option>
+                  <option value="吉"${cur.rating === '吉' ? ' selected' : ''}>吉</option>
+                  <option value="半吉半凶"${cur.rating === '半吉半凶' ? ' selected' : ''}>半吉半凶</option>
+                  <option value="偏凶"${cur.rating === '偏凶' ? ' selected' : ''}>偏凶</option>
+                  <option value="凶"${cur.rating === '凶' ? ' selected' : ''}>凶</option>
+                  <option value="大凶"${cur.rating === '大凶' ? ' selected' : ''}>大凶</option>
+                </select>
+              </div>
+            </div>
+            <input type="text" data-key="${key}" data-field="advice" value="${cur.advice || ''}" placeholder="留空使用系統自動通用建議"
+              class="w-full px-2 py-1 rounded border border-xuan-border bg-white text-[11px]" />
+          `;
+          wrap.querySelectorAll('input, select').forEach((ctrl) => {
+            const evt = ctrl.tagName === 'SELECT' ? 'change' : 'input';
+            ctrl.addEventListener(evt, (e) => {
+              const k = e.target.dataset.key;
+              const f = e.target.dataset.field;
+              if (!poster.custom[k]) poster.custom[k] = { room: '', rating: 'auto', advice: '' };
+              poster.custom[k][f] = e.target.value;
+              renderPosterCanvas();
+            });
+          });
+          container.appendChild(wrap);
+        });
+      }
+
+      function drawRoundRect(ctx, x, y, w, h, r) {
+        const radius = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.arcTo(x + w, y, x + w, y + h, radius);
+        ctx.arcTo(x + w, y + h, x, y + h, radius);
+        ctx.arcTo(x, y + h, x, y, radius);
+        ctx.arcTo(x, y, x + w, y, radius);
+        ctx.closePath();
+      }
+
+      function drawWrappedText(ctx, text, cx, startY, maxWidth, lineHeight, maxLines = 2) {
+        const chars = [...String(text || '')];
+        const lines = [];
+        let line = '';
+        for (let i = 0; i < chars.length; i++) {
+          const test = line + chars[i];
+          if (ctx.measureText(test).width > maxWidth && line.length > 0) {
+            lines.push(line);
+            line = chars[i];
+            if (lines.length === maxLines - 1) {
+              let rest = line + chars.slice(i + 1).join('');
+              while (ctx.measureText(rest).width > maxWidth && rest.length > 1) {
+                rest = rest.slice(0, -1);
+              }
+              lines.push(rest);
+              line = '';
+              break;
+            }
+          } else {
+            line = test;
+          }
+        }
+        if (line && lines.length < maxLines) lines.push(line);
+        lines.forEach((l, idx) => ctx.fillText(l, cx, startY + idx * lineHeight));
+      }
+
+      function drawFretCorner(ctx, x, y, sx, sy) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(sx, sy);
+        ctx.strokeStyle = '#C5A25D';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(0, 34); ctx.lineTo(0, 0); ctx.lineTo(34, 0);
+        ctx.moveTo(10, 34); ctx.lineTo(10, 10); ctx.lineTo(34, 10);
+        ctx.moveTo(20, 20); ctx.lineTo(20, 10);
+        ctx.moveTo(10, 20); ctx.lineTo(20, 20);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawPosterCompassRose(ctx, cx, cy, r, deg) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate((deg * Math.PI) / 180);
+
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(197, 162, 93, 0.75)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        for (let i = 0; i < 4; i++) {
+          ctx.save();
+          ctx.rotate(((i * 90 + 45) * Math.PI) / 180);
+          ctx.beginPath();
+          ctx.moveTo(0, -r * 0.65); ctx.lineTo(r * 0.14, 0);
+          ctx.lineTo(0, r * 0.65); ctx.lineTo(-r * 0.14, 0);
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(197, 162, 93, 0.55)';
+          ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.beginPath();
+        ctx.moveTo(0, -r); ctx.lineTo(r * 0.22, 0); ctx.lineTo(0, -r * 0.18);
+        ctx.closePath();
+        ctx.fillStyle = '#1A2639';
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(0, -r); ctx.lineTo(-r * 0.22, 0); ctx.lineTo(0, -r * 0.18);
+        ctx.closePath();
+        ctx.fillStyle = '#C5A25D';
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(0, r); ctx.lineTo(r * 0.2, 0); ctx.lineTo(-r * 0.2, 0);
+        ctx.closePath();
+        ctx.fillStyle = '#D8C28F';
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(0, 0, 5, 0, Math.PI * 2);
+        ctx.fillStyle = '#1A2639';
+        ctx.fill();
+
+        ctx.fillStyle = '#1A2639';
+        ctx.font = '700 17px "Noto Serif TC", serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText('北 N', 0, -r - 6);
+        ctx.restore();
+      }
+
+      /**
+       * 核心：繪製通用 1200×1680 高解析風水玄空飛星平面圖 Canvas
+       */
+      function renderPosterCanvas() {
+        const canvas = document.getElementById('posterCanvas');
+        if (!canvas || !poster.lastCtx) return;
+        const ctx = canvas.getContext('2d');
+        const W = 1200;
+        const H = 1680;
+        const { sittingMt, facingMt, sittingGua, doorGua, rawFlyingData, inLowerGuaRange, annual, year } = poster.lastCtx;
+
+        const useFlyingData = (inLowerGuaRange || poster.ignoreLimit) ? rawFlyingData : null;
+        const isJianXiangRef = !inLowerGuaRange && poster.ignoreLimit;
+        const gz = getGanZhi(year);
+        const centerStar = annualCenterStar(year);
+        const sha = getAnnualSha(year);
+
+        // 1. 畫布底色
+        ctx.clearRect(0, 0, W, H);
+        ctx.fillStyle = '#F5F3EC';
+        ctx.fillRect(0, 0, W, H);
+
+        // 2. 頂部深紺炭藍標題橫幅
+        const customNote = (poster.subNote || '').trim();
+        const headerH = customNote ? 226 : 204;
+        ctx.fillStyle = '#1A2639';
+        ctx.fillRect(0, 0, W, headerH);
+
+        ctx.strokeStyle = '#C5A25D';
+        ctx.lineWidth = 2.2;
+        ctx.strokeRect(24, 18, W - 48, headerH - 36);
+        drawFretCorner(ctx, 24, 18, 1, 1);
+        drawFretCorner(ctx, W - 24, 18, -1, 1);
+        drawFretCorner(ctx, 24, headerH - 18, 1, -1);
+        drawFretCorner(ctx, W - 24, headerH - 18, -1, -1);
+
+        const customTitle = (poster.unitName || '').trim();
+        const mainTitle = customTitle
+          ? `${customTitle}｜${year} ${gz.full}年九宮飛星佈局圖`
+          : `風水玄空飛星平面佈局圖｜${year} ${gz.full}年`;
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#D8BA74';
+        ctx.font = '700 46px "Noto Serif TC", serif';
+        ctx.fillText(mainTitle, W / 2, 76, W - 120);
+
+        // 動態副標題（嚴格包含冬至入氣・立春正式生效）
+        let subLine = '';
+        const jxTag = isJianXiangRef ? '（兼向參考）' : '';
+        if (poster.contentMode === 'xuankong') {
+          subLine = `${PERIOD_LABELS[state.period]} ${sittingMt.name}山${facingMt.name}向${jxTag}｜下卦九宮飛星佈局圖`;
+        } else if (poster.contentMode === 'bazhai') {
+          subLine = `${sittingGua.houseName}（${sittingGua.groupLabel}・坐${sittingMt.name}向${facingMt.name}）× ${year}${gz.full}年（${year - 1}年冬至入氣・${year}年立春正式生效）`;
+        } else {
+          subLine = `${PERIOD_LABELS[state.period]} ${sittingMt.name}山${facingMt.name}向${jxTag} × 流年${FLYING_STAR_NAMES[centerStar].fullShort}入中（${year - 1}年冬至入氣・${year}年立春正式生效）`;
+        }
+
+        ctx.fillStyle = '#F5F3EC';
+        ctx.font = '500 22px "Noto Sans TC", sans-serif';
+        ctx.fillText(subLine, W / 2, 138, W - 110);
+
+        if (customNote) {
+          ctx.fillStyle = '#DDD5C3';
+          ctx.font = '400 19px "Noto Sans TC", sans-serif';
+          ctx.fillText(customNote, W / 2, 180, W - 120);
+        }
+
+        // 3. 計算九宮格幾何範圍（支援獨立寬高與水平／垂直偏移）
+        const footerH = 142;
+        const bodyTop = headerH + 78;
+        const bodyBottom = H - footerH - 64;
+        const gridW = Math.round(W * poster.gridW);
+        const gridH = Math.round(H * poster.gridH);
+        const gridX = Math.round((W - gridW) / 2 + (W * poster.gridXOffset) / 100);
+        const gridY = Math.round(bodyTop + (bodyBottom - bodyTop - gridH) / 2 + (H * poster.gridYOffset) / 100);
+
+        // 4. 繪製底圖（裁剪於頁首與頁尾之間）
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(18, headerH + 6, W - 36, H - headerH - footerH - 12);
+        ctx.clip();
+
+        if (poster.imgEl && poster.imgEl.naturalWidth > 0) {
+          const nw = poster.imgEl.naturalWidth;
+          const nh = poster.imgEl.naturalHeight;
+          const baseScale = Math.min((W * 0.86) / nw, (H * 0.66) / nh);
+          const scale = baseScale * poster.imgZoom;
+
+          ctx.save();
+          ctx.globalAlpha = poster.imgAlpha;
+          ctx.translate(W / 2 + poster.imgX, bodyTop + (bodyBottom - bodyTop) / 2 + poster.imgY);
+          ctx.rotate((poster.imgRot * Math.PI) / 180);
+          ctx.scale(scale, scale);
+          ctx.drawImage(poster.imgEl, -nw / 2, -nh / 2, nw, nh);
+          ctx.restore();
+        } else {
+          // 無底圖時：極簡建築方格底板
+          ctx.fillStyle = '#EAE4D5';
+          ctx.fillRect(gridX, gridY, gridW, gridH);
+          ctx.strokeStyle = 'rgba(26, 38, 57, 0.08)';
+          ctx.lineWidth = 1;
+          for (let gx = gridX + 36; gx < gridX + gridW; gx += 36) {
+            ctx.beginPath(); ctx.moveTo(gx, gridY); ctx.lineTo(gx, gridY + gridH); ctx.stroke();
+          }
+          for (let gy = gridY + 36; gy < gridY + gridH; gy += 36) {
+            ctx.beginPath(); ctx.moveTo(gridX, gy); ctx.lineTo(gridX + gridW, gy); ctx.stroke();
+          }
+        }
+        ctx.restore();
+
+        // 5. 右上角極簡羅盤指針（自動對齊排布方向＋微調角）
+        const northDeg = ORIENTATION_NORTH_DEG[poster.orientation] + poster.compassTilt;
+        drawPosterCompassRose(ctx, W - 78, headerH + 64, 34, northDeg);
+
+        // 6. 四邊通用方位標示（若啟用）
+        if (poster.showEdgeDirs) {
+          const edges = ORIENTATION_EDGES[poster.orientation];
+          ctx.fillStyle = '#1A2639';
+          ctx.font = '700 20px "Noto Serif TC", serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(edges.top, gridX + gridW / 2, gridY - 12);
+
+          ctx.textBaseline = 'top';
+          ctx.fillText(edges.bottom, gridX + gridW / 2, gridY + gridH + 12);
+
+          ctx.save();
+          ctx.translate(gridX - 18, gridY + gridH / 2);
+          ctx.rotate(-Math.PI / 2);
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(edges.left, 0, 0);
+          ctx.restore();
+
+          ctx.save();
+          ctx.translate(gridX + gridW + 18, gridY + gridH / 2);
+          ctx.rotate(Math.PI / 2);
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(edges.right, 0, 0);
+          ctx.restore();
+        }
+
+        // 7. 香檳金 3×3 九宮格線
+        const cellW = gridW / 3;
+        const cellH = gridH / 3;
+        ctx.strokeStyle = '#C5A25D';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(gridX, gridY, gridW, gridH);
+        ctx.lineWidth = 2;
+        for (let i = 1; i <= 2; i++) {
+          ctx.beginPath();
+          ctx.moveTo(gridX + cellW * i, gridY);
+          ctx.lineTo(gridX + cellW * i, gridY + gridH);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(gridX, gridY + cellH * i);
+          ctx.lineTo(gridX + gridW, gridY + cellH * i);
+          ctx.stroke();
+        }
+
+        // 8. 繪製 9 張半透明磨砂圓角資訊卡片
+        const keys = ORIENTATION_GRIDS[poster.orientation];
+        const padX = Math.max(10, cellW * 0.055);
+        const padY = Math.max(10, cellH * 0.06);
+
+        keys.forEach((key, idx) => {
+          const col = idx % 3;
+          const row = Math.floor(idx / 3);
+          const x = gridX + col * cellW + padX;
+          const y = gridY + row * cellH + padY;
+          const cw = cellW - padX * 2;
+          const ch = cellH - padY * 2;
+          const cx = x + cw / 2;
+
+          const fly = useFlyingData ? useFlyingData.palaces[key] : null;
+          const aStar = annual[key];
+          const isDoor = key === doorGua.key;
+          const isSitting = key === sittingMt.guaKey;
+          const auto = synthesizePalaceAnalysis(key, poster.contentMode, fly, aStar, sha, sittingGua);
+          const cust = poster.custom[key] || {};
+
+          const roomText = (cust.room || '').trim();
+          const finalLevel = (cust.rating && cust.rating !== 'auto') ? cust.rating : auto.level;
+          const badgeText = `${finalLevel}・${auto.tagSuffix}`;
+          const adviceText = (cust.advice || '').trim() || auto.advice;
+          const pillColor = BADGE_COLORS[finalLevel] || '#C4933F';
+
+          // 磨砂白卡片
+          ctx.save();
+          ctx.shadowColor = 'rgba(26, 38, 57, 0.12)';
+          ctx.shadowBlur = 10;
+          ctx.shadowOffsetY = 3;
+          drawRoundRect(ctx, x, y, cw, ch, 14);
+          ctx.fillStyle = `rgba(252, 251, 247, ${poster.cardAlpha})`;
+          ctx.fill();
+          ctx.restore();
+
+          drawRoundRect(ctx, x, y, cw, ch, 14);
+          ctx.strokeStyle = isDoor ? '#1F6E5A' : '#C5A25D';
+          ctx.lineWidth = isDoor ? 2.2 : 1.5;
+          ctx.stroke();
+
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+
+          // 第 1 行：宮位名稱 + 動態坐山／向首大門標記
+          let title = PALACE_DIR_NAME[key];
+          if (isDoor) title += '（向首・大門）';
+          else if (isSitting) title += '（坐山）';
+
+          const titleFontSize = Math.max(17, Math.min(23, cw / 11.5));
+          ctx.fillStyle = '#1A2639';
+          ctx.font = `700 ${titleFontSize.toFixed(0)}px "Noto Serif TC", serif`;
+          ctx.fillText(title, cx, y + ch * 0.16, cw - 14);
+
+          // 第 2 行：若有自訂空間名稱則顯示，否則留空讓星盤更舒朗
+          if (roomText) {
+            ctx.fillStyle = '#334155';
+            ctx.font = '700 17px "Noto Sans TC", sans-serif';
+            ctx.fillText(roomText, cx, y + ch * 0.29, cw - 14);
+          }
+
+          // 第 3 行：星盤組合與流年神煞
+          const shaTags = [];
+          if (poster.contentMode !== 'xuankong') {
+            if (sha.taisui === key) shaTags.push('太歲');
+            if (sha.suipo === key) shaTags.push('歲破');
+            if (sha.sansha === key) shaTags.push('三煞');
+          }
+          const shaStr = shaTags.length ? `・${shaTags.join('')}` : '';
+          let starLine = '';
+          if (poster.contentMode === 'xuankong') {
+            starLine = fly ? `山${fly.mountainStar}  向${fly.facingStar}  運${fly.periodStar}` : '超出下卦範圍';
+          } else if (poster.contentMode === 'bazhai') {
+            const bzLabel = key === 'center' ? sittingGua.houseName : `八宅${EIGHT_MANSIONS_TABLE[sittingGua.key][key]}`;
+            starLine = `${bzLabel}｜流年${FLYING_STAR_NAMES[aStar].short}${shaStr}`;
+          } else {
+            const baseStr = fly ? `山${fly.mountainStar} 向${fly.facingStar} 運${fly.periodStar}` : '未排下卦';
+            starLine = `${baseStr}｜流年${FLYING_STAR_NAMES[aStar].short}${shaStr}`;
+          }
+
+          const isBadLine = poster.contentMode !== 'xuankong' && (aStar === 5 || aStar === 2 || aStar === 3 || shaTags.length > 0);
+          ctx.fillStyle = isBadLine ? '#A92B24' : '#1A2639';
+          ctx.font = '600 16px "Noto Sans TC", sans-serif';
+          ctx.fillText(starLine, cx, y + ch * (roomText ? 0.43 : 0.37), cw - 14);
+
+          // 第 4 行：狀態評級膠囊
+          const pillH = Math.max(26, Math.min(34, ch * 0.14));
+          ctx.font = '700 16px "Noto Sans TC", sans-serif';
+          const pillW = Math.min(cw - 20, Math.max(136, ctx.measureText(badgeText).width + 34));
+          const pillY = y + ch * (roomText ? 0.58 : 0.54) - pillH / 2;
+          drawRoundRect(ctx, cx - pillW / 2, pillY, pillW, pillH, pillH / 2);
+          ctx.fillStyle = pillColor;
+          ctx.fill();
+
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillText(badgeText, cx, pillY + pillH / 2 + 1, pillW - 12);
+
+          // 第 5 行：兩行通用佈局建議
+          ctx.fillStyle = '#2C3645';
+          ctx.font = '500 15.5px "Noto Sans TC", sans-serif';
+          drawWrappedText(ctx, adviceText, cx, y + ch * (roomText ? 0.76 : 0.74), cw - 22, 21, 2);
+        });
+
+        // 9. 底部頁尾說明條
+        const footerY = H - footerH;
+        ctx.strokeStyle = '#C5A25D';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(60, footerY + 14);
+        ctx.lineTo(W - 60, footerY + 14);
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#1A2639';
+        ctx.font = '700 21px "Noto Sans TC", sans-serif';
+        ctx.fillText('大吉/吉（催旺）｜半吉半凶（緩衝）｜偏凶/凶（化解）｜大凶（重點化煞）', W / 2, footerY + 54);
+
+        ctx.fillStyle = '#A92B24';
+        ctx.font = '700 21px "Noto Sans TC", sans-serif';
+        const footerWarning = poster.contentMode === 'xuankong'
+          ? `本命下卦盤提示：五黃與二黑所臨宮位宜靜不宜動，當令旺星（${PERIOD_LABELS[state.period]} ${state.period} 號星）所臨宜明亮納氣`
+          : formatAnnualForbiddenFooter(year, sha);
+        ctx.fillText(footerWarning, W / 2, footerY + 98, W - 90);
+      }
+
+      /**
+       * 依現時向首角度自動選擇對應的八向排布（四正＋四隅）
+       */
+      function autoAlignOrientationByFacing(placeFacingAtTop) {
+        const facingGua = getBaguaByDeg(state.facingDeg);
+        const topMap = {
+          kan: 'north-top',
+          gen: 'ne-top',
+          zhen: 'east-top',
+          xun: 'se-top',
+          li: 'south-top',
+          kun: 'sw-top',
+          dui: 'west-top',
+          qian: 'nw-top'
+        };
+        const bottomMap = {
+          kan: 'south-top',
+          gen: 'sw-top',
+          zhen: 'west-top',
+          xun: 'nw-top',
+          li: 'north-top',
+          kun: 'ne-top',
+          dui: 'east-top',
+          qian: 'se-top'
+        };
+        poster.orientation = placeFacingAtTop ? topMap[facingGua.key] : bottomMap[facingGua.key];
+        document.getElementById('posterOrientation').value = poster.orientation;
+        renderPosterCanvas();
+        const edgeTop = ORIENTATION_EDGES[poster.orientation].top;
+        showToast(`已依向首（${state.facingDeg.toFixed(1)}°・${facingGua.direction}）自動切換排布：上方中間格為「${edgeTop}」。`);
+      }
+
+      function setPosterDragTarget(target) {
+        poster.dragTarget = target;
+        const on = 'px-2 py-1.5 rounded-lg font-semibold bg-xuan-navy text-white cursor-pointer';
+        const off = 'px-2 py-1.5 rounded-lg font-semibold bg-white border border-xuan-border text-xuan-muted cursor-pointer';
+        document.getElementById('posterDragImgBtn').className = target === 'img' ? on : off;
+        document.getElementById('posterDragGridBtn').className = target === 'grid' ? on : off;
+      }
+
+      function syncFromSection7ToPoster() {
+        const fpImg = fpEl('fpImg');
+        if (fp.url && fpImg && fpImg.naturalWidth > 0) {
+          poster.imgEl = fpImg;
+          poster.imgRot = fp.rot;
+          poster.imgZoom = clampNum(fp.zoom, 0.2, 3.5);
+          poster.imgX = 0;
+          poster.imgY = 0;
+          document.getElementById('posterImgRot').value = poster.imgRot;
+          document.getElementById('posterImgRotVal').textContent = `${poster.imgRot}°`;
+          document.getElementById('posterImgZoom').value = Math.round(poster.imgZoom * 100);
+          document.getElementById('posterImgZoomVal').textContent = `${Math.round(poster.imgZoom * 100)}%`;
+          renderPosterCanvas();
+          showToast('已同步第七區平面圖與旋轉角度至第八區海報！');
+        } else {
+          showToast('第七區尚未上傳平面圖，請先上傳底圖。');
+        }
+      }
+
+      async function downloadPosterPng() {
+        try {
+          if (document.fonts && document.fonts.ready) await document.fonts.ready;
+          renderPosterCanvas();
+          const canvas = document.getElementById('posterCanvas');
+          const { sittingMt, facingMt, year } = poster.lastCtx;
+          const gz = getGanZhi(year);
+          const customTitle = (poster.unitName || '').trim();
+          const prefix = customTitle ? `${customTitle}_` : '';
+          const filename = `${prefix}風水玄空飛星平面圖_${year}${gz.full}_${sittingMt.name}山${facingMt.name}向.png`;
+
+          const link = document.createElement('a');
+          link.download = filename;
+          link.href = canvas.toDataURL('image/png', 1.0);
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          showToast(`已匯出高解析 PNG：${filename}`);
+        } catch (err) {
+          showToast('匯出 PNG 時發生錯誤，請確認圖片格式後再試。');
+        }
+      }
+
+      function copyPosterSummaryText() {
+        if (!poster.lastCtx) return;
+        const { sittingMt, facingMt, sittingGua, doorGua, rawFlyingData, inLowerGuaRange, annual, year } = poster.lastCtx;
+        const useFlyingData = (inLowerGuaRange || poster.ignoreLimit) ? rawFlyingData : null;
+        const gz = getGanZhi(year);
+        const centerStar = annualCenterStar(year);
+        const sha = getAnnualSha(year);
+        const customTitle = (poster.unitName || '').trim();
+        const heading = customTitle
+          ? `【${customTitle}｜${year} ${gz.full}年九宮飛星佈局表】`
+          : `【風水玄空飛星平面佈局表｜${year} ${gz.full}年】`;
+
+        const lines = [
+          heading,
+          `${PERIOD_LABELS[state.period]} ${sittingMt.name}山${facingMt.name}向 × 流年${FLYING_STAR_NAMES[centerStar].fullShort}入中（${year - 1}年冬至入氣・${year}年立春正式生效）`,
+          `----------------------------------------`
+        ];
+
+        ORIENTATION_GRIDS[poster.orientation].forEach((key) => {
+          const fly = useFlyingData ? useFlyingData.palaces[key] : null;
+          const aStar = annual[key];
+          const auto = synthesizePalaceAnalysis(key, poster.contentMode, fly, aStar, sha, sittingGua);
+          const cust = poster.custom[key] || {};
+          const room = (cust.room || '').trim();
+          const level = (cust.rating && cust.rating !== 'auto') ? cust.rating : auto.level;
+          const advice = (cust.advice || '').trim() || auto.advice;
+          const role = key === doorGua.key ? '（向首・大門）' : (key === sittingMt.guaKey ? '（坐山）' : '');
+          const roomPart = room ? `［${room}］` : '';
+          const starStr = fly ? `山${fly.mountainStar} 向${fly.facingStar} 運${fly.periodStar}` : '未排下卦';
+          lines.push(`● ${PALACE_DIR_NAME[key]}${role}${roomPart}：${starStr}｜流年${FLYING_STAR_NAMES[aStar].short}｜【${level}・${auto.tagSuffix}】${advice}`);
+        });
+
+        lines.push(`----------------------------------------`);
+        lines.push(formatAnnualForbiddenFooter(year, sha));
+
+        const ta = document.createElement('textarea');
+        ta.value = lines.join('\n');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('已複製九宮飛星文字表至剪貼簿！');
+        } catch (e) {
+          showToast('複製失敗，請手動選取內容。');
+        }
+        document.body.removeChild(ta);
+      }
+
+      function bindPosterEvents() {
+        const el = (id) => document.getElementById(id);
+
+        el('posterUnitName').addEventListener('input', (e) => { poster.unitName = e.target.value; renderPosterCanvas(); });
+        el('posterSubNote').addEventListener('input', (e) => { poster.subNote = e.target.value; renderPosterCanvas(); });
+        el('posterContentMode').addEventListener('change', (e) => { poster.contentMode = e.target.value; renderPosterCanvas(); });
+        el('posterOrientation').addEventListener('change', (e) => { poster.orientation = e.target.value; renderPosterCanvas(); });
+        el('posterShowEdgeDirs').addEventListener('change', (e) => { poster.showEdgeDirs = e.target.checked; renderPosterCanvas(); });
+        el('posterIgnoreLimit').addEventListener('change', (e) => { poster.ignoreLimit = e.target.checked; renderPosterCanvas(); });
+
+        el('posterAlignFacingTop').addEventListener('click', () => autoAlignOrientationByFacing(true));
+        el('posterAlignFacingBottom').addEventListener('click', () => autoAlignOrientationByFacing(false));
+
+        el('posterCompassTilt').addEventListener('input', (e) => {
+          poster.compassTilt = Number(e.target.value);
+          el('posterCompassTiltVal').textContent = `${poster.compassTilt}°`;
+          renderPosterCanvas();
+        });
+
+        el('posterFile').addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (file) fpLoadFile(file, true);
+        });
+        el('posterSyncFpBtn').addEventListener('click', syncFromSection7ToPoster);
+        el('posterClearImgBtn').addEventListener('click', () => {
+          poster.imgEl = null;
+          renderPosterCanvas();
+          showToast('已清除海報底圖。');
+        });
+
+        el('posterDragImgBtn').addEventListener('click', () => setPosterDragTarget('img'));
+        el('posterDragGridBtn').addEventListener('click', () => setPosterDragTarget('grid'));
+
+        const setPosterRot = (deg) => {
+          poster.imgRot = ((Math.round(deg) % 360) + 360) % 360;
+          el('posterImgRot').value = poster.imgRot;
+          el('posterImgRotVal').textContent = `${poster.imgRot}°`;
+          renderPosterCanvas();
+        };
+
+        el('posterImgZoom').addEventListener('input', (e) => {
+          poster.imgZoom = Number(e.target.value) / 100;
+          el('posterImgZoomVal').textContent = `${e.target.value}%`;
+          renderPosterCanvas();
+        });
+        el('posterImgRot').addEventListener('input', (e) => setPosterRot(Number(e.target.value)));
+        document.querySelectorAll('.poster-rot-btn').forEach((btn) => {
+          btn.addEventListener('click', () => setPosterRot(poster.imgRot + Number(btn.dataset.prot)));
+        });
+        el('posterImgAlpha').addEventListener('input', (e) => {
+          poster.imgAlpha = Number(e.target.value) / 100;
+          el('posterImgAlphaVal').textContent = `${e.target.value}%`;
+          renderPosterCanvas();
+        });
+        el('posterCardAlpha').addEventListener('input', (e) => {
+          poster.cardAlpha = Number(e.target.value) / 100;
+          el('posterCardAlphaVal').textContent = `${e.target.value}%`;
+          renderPosterCanvas();
+        });
+        el('posterGridW').addEventListener('input', (e) => {
+          poster.gridW = Number(e.target.value) / 100;
+          el('posterGridWVal').textContent = `${e.target.value}%`;
+          renderPosterCanvas();
+        });
+        el('posterGridH').addEventListener('input', (e) => {
+          poster.gridH = Number(e.target.value) / 100;
+          el('posterGridHVal').textContent = `${e.target.value}%`;
+          renderPosterCanvas();
+        });
+        el('posterGridX').addEventListener('input', (e) => {
+          poster.gridXOffset = Number(e.target.value);
+          el('posterGridXVal').textContent = `${e.target.value}%`;
+          renderPosterCanvas();
+        });
+        el('posterGridY').addEventListener('input', (e) => {
+          poster.gridYOffset = Number(e.target.value);
+          el('posterGridYVal').textContent = `${e.target.value}%`;
+          renderPosterCanvas();
+        });
+
+        el('posterResetAlignBtn').addEventListener('click', () => {
+          poster.imgZoom = 1; poster.imgRot = 0; poster.imgX = 0; poster.imgY = 0;
+          poster.imgAlpha = 0.85; poster.cardAlpha = 0.85;
+          poster.gridW = 0.84; poster.gridH = 0.64; poster.gridXOffset = 0; poster.gridYOffset = 0;
+          el('posterImgZoom').value = 100; el('posterImgZoomVal').textContent = '100%';
+          el('posterImgRot').value = 0; el('posterImgRotVal').textContent = '0°';
+          el('posterImgAlpha').value = 85; el('posterImgAlphaVal').textContent = '85%';
+          el('posterCardAlpha').value = 85; el('posterCardAlphaVal').textContent = '85%';
+          el('posterGridW').value = 84; el('posterGridWVal').textContent = '84%';
+          el('posterGridH').value = 64; el('posterGridHVal').textContent = '64%';
+          el('posterGridX').value = 0; el('posterGridXVal').textContent = '0%';
+          el('posterGridY').value = 0; el('posterGridYVal').textContent = '0%';
+          renderPosterCanvas();
+        });
+
+        el('posterResetCustomBtn').addEventListener('click', () => {
+          poster.custom = {};
+          buildPalaceEditorUI();
+          renderPosterCanvas();
+          showToast('已清空全部自訂內容，恢復系統自動通用建議。');
+        });
+
+        el('posterDownloadBtn').addEventListener('click', downloadPosterPng);
+        el('posterCopyTextBtn').addEventListener('click', copyPosterSummaryText);
+
+        // 預覽 Canvas 直接拖曳（支援切換底圖／九宮格）與滾輪縮放底圖
+        const canvas = el('posterCanvas');
+        let dragging = false;
+        let lastPt = null;
+
+        canvas.addEventListener('pointerdown', (e) => {
+          if (poster.dragTarget === 'img' && !poster.imgEl) return;
+          dragging = true;
+          lastPt = { x: e.clientX, y: e.clientY };
+          if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
+        });
+        canvas.addEventListener('pointermove', (e) => {
+          if (!dragging || !lastPt) return;
+          const rect = canvas.getBoundingClientRect();
+          const dx = (e.clientX - lastPt.x) * (1200 / (rect.width || 1200));
+          const dy = (e.clientY - lastPt.y) * (1680 / (rect.height || 1680));
+          lastPt = { x: e.clientX, y: e.clientY };
+
+          if (poster.dragTarget === 'img' && poster.imgEl) {
+            poster.imgX += dx;
+            poster.imgY += dy;
+          } else if (poster.dragTarget === 'grid') {
+            poster.gridXOffset = clampNum(poster.gridXOffset + (dx / 1200) * 100, -15, 15);
+            poster.gridYOffset = clampNum(poster.gridYOffset + (dy / 1680) * 100, -12, 12);
+            el('posterGridX').value = Math.round(poster.gridXOffset);
+            el('posterGridXVal').textContent = `${Math.round(poster.gridXOffset)}%`;
+            el('posterGridY').value = Math.round(poster.gridYOffset);
+            el('posterGridYVal').textContent = `${Math.round(poster.gridYOffset)}%`;
+          }
+          renderPosterCanvas();
+        });
+        const stopDrag = () => { dragging = false; lastPt = null; };
+        canvas.addEventListener('pointerup', stopDrag);
+        canvas.addEventListener('pointercancel', stopDrag);
+
+        canvas.addEventListener('wheel', (e) => {
+          if (!poster.imgEl) return;
+          e.preventDefault();
+          const nextZoom = clampNum(poster.imgZoom * Math.exp(-e.deltaY * 0.0012), 0.2, 3.5);
+          poster.imgZoom = nextZoom;
+          el('posterImgZoom').value = Math.round(nextZoom * 100);
+          el('posterImgZoomVal').textContent = `${Math.round(nextZoom * 100)}%`;
+          renderPosterCanvas();
+        }, { passive: false });
+      }
+
+      // =========================================================================
+      // 總渲染排程與全域事件
+      // =========================================================================
+      let frame = null;
+      function queueRender() {
+        if (frame !== null) return;
+        frame = requestAnimationFrame(() => { frame = null; renderAll(); });
+      }
+
+      function setGridMode(mode) {
+        state.gridMode = mode;
+        const on = 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-xuan-ink text-white cursor-pointer';
+        const off = 'px-2.5 py-1 rounded-lg text-xs font-semibold text-xuan-muted hover:text-xuan-ink cursor-pointer';
+        dom.gridMode8Btn.className = mode === '8' ? on : off;
+        dom.gridMode24Btn.className = mode === '24' ? on : off;
+      }
+
+      function renderAll() {
+        const facingGua = getBaguaByDeg(state.facingDeg);
+        const sittingDeg = normalizeDeg(state.facingDeg + 180);
+        const sittingGua = getBaguaByDeg(sittingDeg);
+        const facingMt = getMountainByDeg(state.facingDeg);
+        const sittingMt = getMountainByDeg(sittingDeg);
+        const doorGua = getBaguaByDeg(state.doorDeg);
+        const doorStarName = EIGHT_MANSIONS_TABLE[sittingGua.key][doorGua.key];
+        const flyingData = calculateFlyingStars(sittingMt, facingMt, state.period);
+        const inRange = state.ignoreLimit || angleDiff(state.facingDeg, facingMt.center) <= 4.5;
+        const annual = annualChart(annualState.year);
+
+        renderIdentityBanner(facingGua, sittingGua, sittingDeg, facingMt, sittingMt, doorGua, doorStarName, flyingData);
+        renderControlsReadout(facingGua, sittingGua, sittingDeg, doorGua);
+        renderCompass(sittingDeg, doorGua);
+        renderFloorplan(facingGua, sittingGua, sittingDeg, doorGua);
+        renderEightMansions(sittingGua, doorGua, facingMt.name);
+
+        if (inRange) {
+          renderFlyingStars(sittingGua, facingGua, doorGua, flyingData);
+          renderVerdict(flyingData, sittingMt.guaKey, facingMt.guaKey);
+        } else {
+          renderVerdict(null);
+          const msg = '向首超出本工具的下卦範圍（> 4.5°）；可勾選上方「兼向時仍按下卦顯示」。';
+          for (const el of [dom.loShuGrid, dom.flyingStarInsights, dom.wangStarBadge, dom.bannerFlyingStarNote]) el.textContent = '';
+          dom.flyingStarSubtitle.textContent = msg;
+          dom.bannerFlyingStarSummary.textContent = msg;
+        }
+
+        renderPersonal(sittingGua, doorGua);
+        renderAnnual(inRange ? flyingData : null, sittingMt.guaKey, facingMt.guaKey, doorGua);
+
+        fp.ctx = { sittingGua, doorGua, flyingData: inRange ? flyingData : null, annual };
+        fpRenderCells();
+        fpApply();
+
+        // 同步最新數據至第八區海報並重繪
+        poster.lastCtx = {
+          sittingMt, facingMt, sittingGua, facingGua, doorGua,
+          rawFlyingData: flyingData,
+          inLowerGuaRange: angleDiff(state.facingDeg, facingMt.center) <= 4.5,
+          annual,
+          year: annualState.year
+        };
+        renderPosterCanvas();
+      }
+
+      // 手機羅盤感應
+      function handleDeviceOrientation(event) {
+        let heading = null;
+        if (typeof event.webkitCompassHeading === 'number' && !Number.isNaN(event.webkitCompassHeading)) {
+          heading = event.webkitCompassHeading;
+        } else if (event.absolute && typeof event.alpha === 'number' && !Number.isNaN(event.alpha)) {
+          heading = (360 - event.alpha) % 360;
+        }
+        if (heading !== null) setFacingDeg(heading);
+      }
+
+      async function startDeviceCompass() {
+        if (!window.DeviceOrientationEvent) {
+          showToast('此瀏覽器或裝置不支援電子羅盤感應，請使用滑桿、數字輸入或方位預設按鈕。');
+          return;
+        }
+        try {
+          if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+            const permission = await DeviceOrientationEvent.requestPermission();
+            if (permission !== 'granted') {
+              showToast('未獲准存取裝置羅盤權限，仍可手動調整向首與門口角度。');
+              return;
+            }
+          }
+          if (!state.compassActive) {
+            state.orientationHandler = handleDeviceOrientation;
+            window.addEventListener('deviceorientation', state.orientationHandler, true);
+            window.addEventListener('deviceorientationabsolute', state.orientationHandler, true);
+            state.compassActive = true;
+            dom.deviceCompassBtnText.textContent = '羅盤感應運作中…';
+            dom.stopCompassBtn.classList.remove('hidden');
+            showToast('已啟用手機羅盤感應：請將手機平放並讓頂部朝向「向首」方向。');
+          }
+        } catch (err) {
+          showToast('無法啟動羅盤感應（部分桌面瀏覽器或非安全環境不支援），請手動輸入角度。');
+        }
+      }
+
+      function stopDeviceCompass() {
+        if (state.orientationHandler) {
+          window.removeEventListener('deviceorientation', state.orientationHandler, true);
+          window.removeEventListener('deviceorientationabsolute', state.orientationHandler, true);
+          state.orientationHandler = null;
+        }
+        state.compassActive = false;
+        dom.deviceCompassBtnText.textContent = '啟用手機羅盤感應定向';
+        dom.stopCompassBtn.classList.add('hidden');
+        hideToast();
+      }
+
+      function updateDoorAngleFromPlanEvent(clientX, clientY) {
+        const rect = dom.floorplanSvg.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const x = (clientX - rect.left) * (360 / rect.width) - 180;
+        const y = (clientY - rect.top) * (360 / rect.height) - 180;
+        if (Math.hypot(x, y) < 4) return;
+        setFacingDeg(normalizeDeg((Math.atan2(y, x) * 180) / Math.PI + 90));
+      }
+
+      function bindEvents() {
+        dom.facingSlider.addEventListener('input', (e) => setFacingDeg(e.target.value));
+        dom.facingInput.addEventListener('change', (e) => {
+          setFacingDeg(Number.isFinite(e.target.valueAsNumber) ? e.target.valueAsNumber : state.facingDeg);
+        });
+        dom.doorSlider.addEventListener('input', (e) => setDoorDeg(e.target.value));
+        dom.doorInput.addEventListener('change', (e) => {
+          setDoorDeg(Number.isFinite(e.target.valueAsNumber) ? e.target.valueAsNumber : state.doorDeg);
+        });
+        dom.periodSelect.addEventListener('change', (e) => {
+          state.period = Number(e.target.value) || 9;
+          renderAll();
+        });
+        dom.ignoreLimitCheck.addEventListener('change', (e) => {
+          state.ignoreLimit = !!e.target.checked;
+          renderAll();
+        });
+        dom.gridMode8Btn.addEventListener('click', () => { setGridMode('8'); renderAll(); });
+        dom.gridMode24Btn.addEventListener('click', () => { setGridMode('24'); renderAll(); });
+        dom.deviceCompassBtn.addEventListener('click', startDeviceCompass);
+        dom.stopCompassBtn.addEventListener('click', stopDeviceCompass);
+        dom.resetDefaultBtn.addEventListener('click', () => {
+          stopDeviceCompass();
+          state.period = 9;
+          dom.periodSelect.value = '9';
+          setGridMode('24');
+          setFacingDeg(180);
+          showToast('已重設為預設：向首 180°（坐北向南·坎宅）、門口角度 180°（與向首相同）、九運（2024–2043）。');
+        });
+        dom.closeToastBtn.addEventListener('click', hideToast);
+
+        dom.floorplanSvg.addEventListener('mousedown', (e) => {
+          state.isDraggingDoorOnPlan = true;
+          updateDoorAngleFromPlanEvent(e.clientX, e.clientY);
+        });
+        window.addEventListener('mousemove', (e) => {
+          if (state.isDraggingDoorOnPlan) updateDoorAngleFromPlanEvent(e.clientX, e.clientY);
+        });
+        window.addEventListener('mouseup', () => { state.isDraggingDoorOnPlan = false; });
+        dom.floorplanSvg.addEventListener('touchstart', (e) => {
+          if (e.touches.length > 0) {
+            state.isDraggingDoorOnPlan = true;
+            updateDoorAngleFromPlanEvent(e.touches[0].clientX, e.touches[0].clientY);
+          }
+        }, { passive: true });
+        dom.floorplanSvg.addEventListener('touchmove', (e) => {
+          if (state.isDraggingDoorOnPlan && e.touches.length > 0) {
+            updateDoorAngleFromPlanEvent(e.touches[0].clientX, e.touches[0].clientY);
+          }
+        }, { passive: true });
+        window.addEventListener('touchend', () => { state.isDraggingDoorOnPlan = false; });
+      }
+
+      // 啟動應用
+      initPresets();
+      bindEvents();
+      bindExtra();
+      bindFloor();
+      buildPalaceEditorUI();
+      bindPosterEvents();
+      setGridMode('24');
+      setFacingDeg(180);
+
+      // 字體載入完成後重繪一次海報，確保 Noto Serif TC / Noto Sans TC 清晰呈現
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => renderPosterCanvas());
+      }
+    })();
+  </script>
+</body>
+</html>
