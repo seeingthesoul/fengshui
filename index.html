@@ -2806,7 +2806,8 @@
 
       async function downloadPosterPng() {
         try {
-          if (document.fonts && document.fonts.ready) await document.fonts.ready;
+          // Keep the export directly inside the user's click gesture. Waiting for
+          // document.fonts.ready first can make iOS Safari ignore the download.
           renderPosterCanvas();
           const canvas = document.getElementById('posterCanvas');
           const { sittingMt, facingMt, year } = poster.lastCtx;
@@ -2814,15 +2815,35 @@
           const customTitle = (poster.unitName || '').trim();
           const prefix = customTitle ? `${customTitle}_` : '';
           const filename = `${prefix}風水玄空飛星平面圖_${year}${gz.full}_${sittingMt.name}山${facingMt.name}向.png`;
+          const pngDataUrl = canvas.toDataURL('image/png', 1.0);
+
+          const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+            (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+          if (isIOS && navigator.share && navigator.canShare) {
+            const base64 = pngDataUrl.split(',')[1];
+            const binary = atob(base64);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+            const file = new File([bytes], filename, { type: 'image/png' });
+            if (navigator.canShare({ files: [file] })) {
+              await navigator.share({ files: [file] });
+              showToast('PNG 已交給 iPhone 分享／儲存選單，可選「儲存到檔案」。');
+              return;
+            }
+          }
 
           const link = document.createElement('a');
           link.download = filename;
-          link.href = canvas.toDataURL('image/png', 1.0);
+          link.href = pngDataUrl;
           document.body.appendChild(link);
           link.click();
           document.body.removeChild(link);
           showToast(`已匯出高解析 PNG：${filename}`);
         } catch (err) {
+          if (err && err.name === 'AbortError') {
+            showToast('已取消 PNG 分享／儲存。');
+            return;
+          }
           showToast('匯出 PNG 時發生錯誤，請確認圖片格式後再試。');
         }
       }
