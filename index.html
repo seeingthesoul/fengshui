@@ -1982,7 +1982,6 @@
         const vp = fpEl('fpViewport');
         const pointers = new Map();
         let pinch = null;
-        let lastViewportWidth = vp.getBoundingClientRect().width;
         function setCenterFromPointer(px, py) {
           const r = vp.getBoundingClientRect();
           fp.cx = px - (r.left || 0) - r.width / 2;
@@ -2049,13 +2048,8 @@
           if (sec) sec.scrollIntoView({ behavior: 'smooth' });
         });
         window.addEventListener('resize', () => {
-          const bounds = vp.getBoundingClientRect();
-          // Recalculate only the fit baseline after a width change. Keep the user's
-          // zoom, rotation and drag offsets when mobile browser chrome resizes the viewport.
-          if (fp.url && fp.nw && fp.nh && Math.abs(bounds.width - lastViewportWidth) > 1) {
-            fp.fit = Math.min(bounds.width / fp.nw, bounds.height / fp.nh) * 0.95;
-          }
-          lastViewportWidth = bounds.width;
+          // Mobile browsers can resize the viewport as their toolbars appear or hide
+          // during scrolling. Redraw overlays without changing the user's image transform.
           fpApply();
         });
         fpApply();
